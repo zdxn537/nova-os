@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Paket-Sichtbarkeit (ab API 30 nötig), damit NØVA Home die DiPlay-App starten kann. -->
+    <queries>
+        <package android:name="com.shihab.diplay" />
+        <package android:name="com.shihab.diplay.hudtest" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="NØVA OS"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <!-- Basiert auf der Split-Screen-Kennzeichnung der DiLink-Systemapps (wie DiPlay). -->
+        <meta-data
+            android:name="BYD_SUPPORT_SPLIT_ACTIVITY"
+            android:value="1" />
+
+        <activity
+            android:name=".NovaHomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- HOME/DEFAULT: NØVA Home als Launcher-Kandidat (Launcher-Ersatz). -->
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

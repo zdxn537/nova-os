@@ -31,3 +31,7 @@ include(":maphost")
 project(":maphost").projectDir = file("samples/maphost")
 include(":home")
 project(":home").projectDir = file("samples/home")
+
+// NØVA OS – eigenes App-Modul (Fork-Erweiterung, GPL-3.0).
+include(":nova-app")
+project(":nova-app").projectDir = file("nova-app")
