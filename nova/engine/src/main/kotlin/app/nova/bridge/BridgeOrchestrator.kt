@@ -4,6 +4,8 @@ import app.nova.automation.ActionStep
 import app.nova.automation.AutomationEngine
 import app.nova.automation.Event
 import app.nova.automation.ManualOverrideRegistry
+import app.nova.automation.ProfileRegistry
+import app.nova.automation.ProfileResolver
 
 /**
  * Verbindet Fahrzeug (Quelle + Senke) mit der [AutomationEngine]. Reine Orchestrierung,
@@ -24,6 +26,8 @@ class BridgeOrchestrator(
     private val overrides: ManualOverrideRegistry,
     private val clock: () -> Long,
     private val scheduler: (Long, () -> Unit) -> Unit = { _, run -> run() },
+    /** Wenn gesetzt, werden [ActionStep.ActivateProfile] in Fahrzeugschritte aufgelöst. */
+    private val profiles: ProfileRegistry? = null,
 ) {
     data class AppliedStep(val automationId: String, val step: ActionStep, val result: ActionResult?)
 
@@ -53,14 +57,23 @@ class BridgeOrchestrator(
     }
 
     private fun executePlan(automationId: String, plan: List<ActionStep>) {
-        for (step in plan) {
-            when (step) {
-                is ActionStep.Wait -> scheduler(step.millis) { /* Folgeausführung bei Timern */ }
-                is ActionStep.Vehicle -> {
-                    val result = sink.apply(step)
-                    _log += AppliedStep(automationId, step, result)
-                }
-                is ActionStep.ActivateProfile -> _log += AppliedStep(automationId, step, null)
+        for (step in plan) executeStep(automationId, step)
+    }
+
+    private fun executeStep(automationId: String, step: ActionStep) {
+        when (step) {
+            is ActionStep.Wait -> scheduler(step.millis) { /* Folgeausführung bei Timern */ }
+            is ActionStep.Vehicle -> {
+                val result = sink.apply(step)
+                _log += AppliedStep(automationId, step, result)
+            }
+            is ActionStep.ActivateProfile -> {
+                // Marker protokollieren, dann – falls eine Registry vorhanden ist – entfalten.
+                _log += AppliedStep(automationId, step, null)
+                val registry = profiles ?: return
+                val resolved = ProfileResolver.resolve(listOf(step), registry)
+                // resolved.steps enthält nur noch Vehicle/Wait (keine Rekursionsgefahr).
+                for (resolvedStep in resolved.steps) executeStep(automationId, resolvedStep)
             }
         }
     }

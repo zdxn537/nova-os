@@ -58,6 +58,12 @@ object AutomationCodec {
 
     fun encode(automation: Automation): String = json.encodeToString(JsonObject.serializer(), toJson(automation))
 
+    /** Einzelnen Aktionsschritt lesen – auch von [ProfileCodec] genutzt. */
+    fun parseActionStep(e: JsonElement): ActionStep = action(e)
+
+    /** Einzelnen Aktionsschritt schreiben – auch von [ProfileCodec] genutzt. */
+    fun actionStepJson(s: ActionStep): JsonObject = actionJson(s)
+
     // ---- JSON -> Modell ----
 
     private fun fromJson(o: JsonObject): Automation = Automation(

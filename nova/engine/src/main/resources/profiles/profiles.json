@@ -1,0 +1,62 @@
+[
+  {
+    "id": "komfort-basis",
+    "name": "Komfort-Basis",
+    "description": "Gemeinsame Grundlage: Klima an, 21 Grad, Lueftung automatisch.",
+    "settings": [
+      { "vehicle": "climate.power", "bool": true },
+      { "vehicle": "climate.mode", "enum": "auto" },
+      { "vehicle": "climate.target.driver", "num": 21 }
+    ]
+  },
+  {
+    "id": "winter-komfort",
+    "name": "Winter-Komfort",
+    "description": "Warm und beschlagfrei einsteigen: Basis plus Sitz- und Lenkradheizung, Luft zu den Fuessen.",
+    "settings": [
+      { "profile": "komfort-basis" },
+      { "vehicle": "climate.target.driver", "num": 22 },
+      { "vehicle": "climate.fan", "num": 3 },
+      { "vehicle": "seat.heat.driver", "num": 3 },
+      { "vehicle": "wheel.heat", "num": 2 },
+      { "vehicle": "climate.windmode", "enum": "foot" }
+    ]
+  },
+  {
+    "id": "sommer-kuehl",
+    "name": "Sommer-Kuehl",
+    "description": "Schnell runterkuehlen: Basis plus Umluft, Sitzbelueftung und Luft ins Gesicht.",
+    "settings": [
+      { "profile": "komfort-basis" },
+      { "vehicle": "climate.target.driver", "num": 20 },
+      { "vehicle": "climate.fan", "num": 4 },
+      { "vehicle": "climate.recirc", "bool": true },
+      { "vehicle": "seat.vent.driver", "num": 2 },
+      { "vehicle": "climate.windmode", "enum": "face" }
+    ]
+  },
+  {
+    "id": "defrost-schnell",
+    "name": "Schnell entfrosten",
+    "description": "Scheiben freiblasen: volle Luft auf Defrost, Heckscheibenheizung an, Frischluft.",
+    "experimental": true,
+    "settings": [
+      { "vehicle": "climate.power", "bool": true },
+      { "vehicle": "climate.mode", "enum": "manual" },
+      { "vehicle": "climate.target.driver", "num": 24 },
+      { "vehicle": "climate.fan", "num": 6 },
+      { "vehicle": "climate.windmode", "enum": "defrost" },
+      { "vehicle": "climate.defrost.rear", "bool": true },
+      { "vehicle": "climate.recirc", "bool": false }
+    ]
+  },
+  {
+    "id": "nacht-ambiente",
+    "name": "Nacht-Ambiente",
+    "description": "Gedaempftes Umgebungslicht und leise Lueftung fuer Nachtfahrten.",
+    "settings": [
+      { "vehicle": "ambient.brightness", "num": 2 },
+      { "vehicle": "climate.fan", "num": 1 }
+    ]
+  }
+]
