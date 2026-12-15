@@ -1,0 +1,98 @@
+[
+  {
+    "id": "winterstart",
+    "name": "Winterstart",
+    "icon": "snowflake",
+    "priority": 50,
+    "triggers": [{ "type": "vehicle.power", "to": "ON" }],
+    "conditions": { "all": [{ "signal": "temp.outside", "op": "LE", "num": 0 }] },
+    "then": [
+      { "vehicle": "seat.heat.driver", "num": 3 },
+      { "vehicle": "wheel.heat", "num": 1 },
+      { "vehicle": "climate.target.driver", "num": 23 },
+      { "wait": 600000 },
+      { "vehicle": "seat.heat.driver", "num": 1 }
+    ],
+    "limits": { "maxRunsPerHour": 2, "cooldownMs": 1800000 }
+  },
+  {
+    "id": "schiebedach",
+    "name": "Automatisches Schiebedach",
+    "icon": "sunroof",
+    "triggers": [{ "type": "vehicle.power", "to": "ON" }],
+    "conditions": {
+      "all": [
+        { "signal": "speed.current", "op": "LE", "num": 0 },
+        { "signal": "vehicle.gear", "op": "EQ", "enum": "P" },
+        { "signal": "temp.outside", "op": "GE", "num": 18 }
+      ]
+    },
+    "then": [
+      { "vehicle": "sunroof", "enum": "open" },
+      { "vehicle": "sunshade", "enum": "open" }
+    ]
+  },
+  {
+    "id": "sommerstart",
+    "name": "Sommerstart",
+    "icon": "sun",
+    "triggers": [{ "type": "vehicle.power", "to": "ON" }],
+    "conditions": { "all": [{ "signal": "temp.outside", "op": "GE", "num": 25 }] },
+    "then": [
+      { "vehicle": "seat.vent.driver", "num": 2 },
+      { "vehicle": "climate.target.driver", "num": 20 },
+      { "vehicle": "sunshade", "enum": "close" }
+    ]
+  },
+  {
+    "id": "regenmodus",
+    "name": "Regenmodus (experimental)",
+    "icon": "rain",
+    "triggers": [{ "type": "rain.detected", "to": "true" }],
+    "then": [
+      { "vehicle": "sunroof", "enum": "close" },
+      { "vehicle": "climate.recirc", "bool": false }
+    ]
+  },
+  {
+    "id": "persoenlicher-start",
+    "name": "Persönlicher Fahrzeugstart",
+    "icon": "person",
+    "triggers": [{ "type": "vehicle.power", "to": "ON" }],
+    "then": [
+      { "vehicle": "ambient.color", "enum": "WHITE" },
+      { "vehicle": "media.volume", "num": 25 },
+      { "profile": "persoenlich" }
+    ]
+  },
+  {
+    "id": "nachtfahrt",
+    "name": "Nachtfahrt",
+    "icon": "moon",
+    "triggers": [{ "type": "sun.sunset" }],
+    "then": [
+      { "vehicle": "ambient.brightness", "num": 2 }
+    ]
+  },
+  {
+    "id": "fahrzeug-verlassen",
+    "name": "Fahrzeug verlassen (experimental)",
+    "icon": "exit",
+    "triggers": [{ "type": "vehicle.power", "to": "OFF" }],
+    "then": [
+      { "vehicle": "sunroof", "enum": "close" },
+      { "profile": "park" }
+    ]
+  },
+  {
+    "id": "scheibenbeschlag",
+    "name": "Frontscheibe frei",
+    "icon": "defog",
+    "triggers": [{ "manual": "defog" }],
+    "then": [
+      { "vehicle": "climate.power", "bool": true },
+      { "vehicle": "climate.recirc", "bool": false },
+      { "vehicle": "climate.windmode", "enum": "defrost" }
+    ]
+  }
+]
