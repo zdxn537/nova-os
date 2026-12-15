@@ -1,0 +1,8 @@
+# NØVA – lokale, nicht versionierte Artefakte
+diagnostics-results/
+assets-input/
+*.keystore
+*.jks
+local.properties
+secrets/
+offline-mfi/
