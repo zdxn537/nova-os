@@ -1,0 +1,48 @@
+{
+  "id": "seal-u-dmi-dilink3",
+  "displayName": "BYD SEAL U DM-i (EU) · DiLink 3.0 · Android 10",
+  "schemaVersion": 1,
+  "status": "unverified-template",
+  "note": "FIDs/Kanaele aus BYDMate WriteAllowlist.kt, Open-DiKey und wheregoes/byd-dolphin-hacking. Modell-/firmwareabhaengig. Alle Eintraege am SEAL U per nova-diag.sh und Freischaltassistent bestaetigen, bevor verified auf true gesetzt wird.",
+  "matches": {
+    "fingerprintContains": ["SEAL_U", "song", "sealion"],
+    "board": "trinket",
+    "androidSdk": 29
+  },
+  "reads": {
+    "battery.soc": { "device": 1, "fid": 1145045040, "type": "num", "min": 0, "max": 100, "unit": "%", "verified": false, "source": "Open-DiKey BydVehicleInfoController" },
+    "fuel.level": { "device": 1, "fid": 1246785600, "type": "num", "min": 0, "max": 100, "unit": "%", "verified": false, "source": "Open-DiKey" },
+    "range.electric": { "device": 1, "fid": 1246765118, "type": "num", "min": 0, "max": 2000, "unit": "km", "verified": false, "source": "Open-DiKey" },
+    "range.fuel": { "device": 1, "fid": 1246773304, "type": "num", "min": 0, "max": 2000, "unit": "km", "verified": false, "source": "Open-DiKey" },
+    "odometer.total": { "device": 1, "fid": 1246765072, "type": "num", "min": 0, "max": 9999999, "unit": "km", "verified": false, "source": "Open-DiKey" },
+    "temp.outside": { "device": 1000, "fid": null, "accessor": "getTemprature(4)", "type": "num", "min": -40, "max": 60, "unit": "C", "verified": false, "source": "BYDAutoAcDevice Zone 4" },
+    "temp.inside": { "device": null, "fid": null, "type": "num", "verified": false, "available": false, "note": "Innenraum-Isttemperatur ueber BYD-Android-Schicht NICHT verfuegbar (Dolphin erschoepfend geprueft). Nur mit externem BLE-Sensor." },
+    "speed.current": { "device": null, "accessor": "BYDAutoSpeedDevice.getCurrentSpeed", "type": "num", "min": 0, "max": 260, "unit": "km/h", "verified": false, "source": "BYDAutoSpeedDevice" },
+    "vehicle.gear": { "device": null, "accessor": "BYDAutoGearboxDevice.getGearboxAutoModeType", "type": "enum", "values": ["P", "R", "N", "D", "S", "M"], "verified": false, "source": "BYDAutoGearboxDevice" },
+    "vehicle.power": { "device": null, "accessor": "BYDAutoBodyworkDevice.getPowerLevel", "type": "enum", "values": ["OFF", "ACC", "ON"], "verified": false, "source": "BYDAutoBodyworkDevice" },
+    "door.lock": { "device": null, "accessor": "BYDAutoDoorLockDevice.getDoorLockStatus", "type": "enum", "values": ["LOCK", "UNLOCK"], "verified": false, "source": "BYDAutoDoorLockDevice" },
+    "light.intensity": { "device": null, "accessor": "BYDAutoSensorDevice.getLightIntensity", "type": "num", "min": 1, "max": 5, "verified": false, "source": "BYDAutoSensorDevice" },
+    "energy.mode": { "device": null, "accessor": "BYDAutoEnergyDevice.getEnergyMode", "type": "enum", "values": ["EV", "HEV", "FUEL", "FORCE_EV", "KEEP"], "verified": false, "source": "BYDAutoEnergyDevice" },
+    "charging.state": { "device": null, "accessor": "BYDAutoChargingDevice.getChargerWorkState", "type": "enum", "verified": false, "source": "BYDAutoChargingDevice" },
+    "rain.detected": { "device": null, "type": "bool", "verified": false, "available": false, "note": "Kein zuverlaessiger Lesepfad belegt (nur Wiper-Rechte). Experimentell." }
+  },
+  "writes": {
+    "sunroof": { "device": 1001, "fid": 1125122056, "type": "enum", "values": { "open": 1, "close": 2, "tilt": 3, "stop": 4 }, "guard": "stationary", "verified": false, "source": "BYDMate WriteAllowlist" },
+    "sunshade": { "device": 1001, "fid": 1125122060, "type": "enum", "values": { "open": 1, "close": 2 }, "guard": "stationary", "verified": false, "source": "BYDMate WriteAllowlist" },
+    "seat.heat.driver": { "device": 1000, "fidSwitch": 1276248084, "fidLevel": 1276252180, "type": "num", "range": [1, 5], "verified": false, "altChannel": { "device": 1001, "note": "Fallback falls dev=1000 no-op (Song L/Han)" }, "source": "BYDMate WriteAllowlist" },
+    "seat.heat.passenger": { "device": 1000, "fidSwitch": 1276248092, "fidLevel": 1276252188, "type": "num", "range": [1, 5], "verified": false, "source": "BYDMate WriteAllowlist" },
+    "seat.vent.driver": { "device": 1000, "fidSwitch": 1276248080, "fidLevel": 1276252176, "type": "num", "range": [1, 5], "verified": false, "hardwareOptional": true, "source": "BYDMate WriteAllowlist" },
+    "seat.vent.passenger": { "device": 1000, "fidSwitch": 1276248088, "fidLevel": 1276252184, "type": "num", "range": [1, 5], "verified": false, "hardwareOptional": true, "source": "BYDMate WriteAllowlist" },
+    "wheel.heat": { "device": 1023, "fidSwitch": 944767029, "fidLevel": 1276256274, "type": "num", "range": [1, 5], "verified": false, "experimental": true, "hardwareOptional": true, "source": "BYDMate (unvalidiert)" },
+    "climate.power": { "device": 1000, "fid": 501219364, "type": "bool", "values": { "off": 0, "on": 1 }, "verified": false, "source": "BYDMate WriteAllowlist" },
+    "climate.mode": { "device": 1000, "fid": 501219352, "type": "enum", "values": { "auto": 0, "manual": 1 }, "verified": false, "source": "BYDMate WriteAllowlist" },
+    "climate.target.driver": { "device": 1000, "fid": 501219368, "type": "num", "range": [16, 28], "hardwareRange": [16, 33], "unit": "C", "verified": false, "note": "NOeVA begrenzt auf 16-28; Fahrzeug kann 16-33", "source": "BYDMate WriteAllowlist" },
+    "climate.fan": { "device": 1000, "fid": 501219340, "type": "num", "range": [1, 7], "verified": false, "experimental": true, "note": "FID modellabhaengig", "source": "BYDMate / Dolphin" },
+    "climate.recirc": { "device": 1000, "fid": 501219355, "type": "bool", "values": { "outside": 0, "inside": 1 }, "verified": false, "source": "BYDMate WriteAllowlist" },
+    "climate.defrost.rear": { "device": 1000, "fid": 501219357, "type": "bool", "values": { "off": 0, "on": 1 }, "verified": false, "source": "BYDMate WriteAllowlist" },
+    "climate.windmode": { "device": 1000, "accessor": "setAcWindMode", "type": "enum", "values": { "face": 1, "foot": 5, "defrost": 0 }, "verified": false, "source": "Dolphin" },
+    "ambient.brightness": { "device": 1023, "fid": 1069547536, "type": "num", "values": { "off": 1 }, "range": [2, 5], "verified": false, "source": "BYDMate WriteAllowlist" },
+    "ambient.color": { "device": 1023, "fid": null, "type": "enum", "verified": false, "experimental": true, "note": "Nur onIALColorChanged-Callback belegt, kein Schreib-FID bestaetigt", "source": "BYDMate (Callback)" },
+    "media.volume": { "device": null, "accessor": "AudioManager.STREAM_MUSIC", "type": "num", "range": [0, 100], "unit": "%", "verified": false, "note": "Android-API, kein BYD-FID", "source": "Android AudioManager" }
+  }
+}
