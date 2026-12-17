@@ -45,6 +45,9 @@ class PetModeController(private val config: Config = Config()) {
 
     private var running = false
 
+    /** Ob Dog Mode gerade aktiv ist. */
+    val isRunning: Boolean get() = running
+
     /** Schaltet Dog Mode ein und liefert die Startschritte (Klima an, Zieltemperatur). */
     fun start(): Status {
         running = true

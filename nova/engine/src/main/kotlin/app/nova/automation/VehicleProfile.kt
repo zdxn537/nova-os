@@ -1,7 +1,10 @@
 package app.nova.automation
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -24,12 +27,31 @@ data class WriteSpec(
     val experimental: Boolean,
     /** z. B. "stationary": nur bei Stillstand/Fahrstufe P. */
     val guard: String?,
-)
+    /** Werttyp laut Profil: "num", "bool" oder "enum"; null = unbekannt, wird nicht geprüft. */
+    val type: String? = null,
+    /** Zulässiger Bereich für "num" (inklusive Grenzen); null = unbegrenzt. */
+    val range: ClosedFloatingPointRange<Double>? = null,
+    /** Zulässige Namen für "enum"; null = nicht im Profil hinterlegt. */
+    val enumValues: Set<String>? = null,
+) {
+    /**
+     * Prüft, ob [value] zu Typ, Bereich und Werteliste dieses Aktors passt. Ungültige Werte
+     * dürfen nie ans Fahrzeug gehen (z. B. Temperatur außerhalb 16–28 °C).
+     */
+    fun accepts(value: SignalValue): Boolean = when (type) {
+        "num" -> value is SignalValue.Num && (range == null || value.value in range)
+        "bool" -> value is SignalValue.Bool
+        "enum" -> value is SignalValue.Enum && (enumValues == null || value.value in enumValues)
+        else -> true
+    }
+}
 
 data class VehicleProfile(
     val id: String,
     val reads: Map<String, SignalSpec>,
     val writes: Map<String, WriteSpec>,
+    /** Lesbarer Name, z. B. "BYD SEAL U DM-i (EU) · DiLink 3.0 · Android 10". */
+    val displayName: String = id,
 ) {
     fun read(key: String): SignalSpec? = reads[key]
     fun write(actuator: String): WriteSpec? = writes[actuator]
@@ -55,15 +77,24 @@ object VehicleProfileCodec {
 
         val writes = root["writes"]?.jsonObject?.mapValues { (key, value) ->
             val o = value.jsonObject
+            val type = o["type"]?.jsonPrimitive?.content
             WriteSpec(
                 actuator = key,
                 available = o["available"]?.jsonPrimitive?.booleanOrNull ?: true,
                 verified = o["verified"]?.jsonPrimitive?.booleanOrNull ?: false,
                 experimental = o["experimental"]?.jsonPrimitive?.booleanOrNull ?: false,
                 guard = o["guard"]?.jsonPrimitive?.content,
+                type = type,
+                range = (o["range"] as? JsonArray)?.takeIf { it.size == 2 }?.let { r ->
+                    val lo = r[0].jsonPrimitive.doubleOrNull
+                    val hi = r[1].jsonPrimitive.doubleOrNull
+                    if (lo != null && hi != null) lo..hi else null
+                },
+                enumValues = if (type == "enum") (o["values"] as? JsonObject)?.keys else null,
             )
         }.orEmpty()
 
-        return VehicleProfile(id, reads, writes)
+        val displayName = root["displayName"]?.jsonPrimitive?.content ?: id
+        return VehicleProfile(id, reads, writes, displayName)
     }
 }

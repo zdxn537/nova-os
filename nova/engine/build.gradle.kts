@@ -5,6 +5,11 @@ plugins {
     kotlin("plugin.serialization") version "2.2.10"
 }
 
+// Koordinaten fuer den Composite-Build: das Android-Projekt bindet die Engine per
+// includeBuild("nova/engine") als "app.nova:nova-engine" ein.
+group = "app.nova"
+version = "0.1.0"
+
 repositories {
     mavenCentral()
 }

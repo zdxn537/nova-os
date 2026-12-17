@@ -31,14 +31,21 @@ object CapabilityFilter {
         val actuators: List<ActuatorReport>,
         /** Bedingungssignale, die das Profil nicht als verfügbar führt. */
         val missingSignals: List<String>,
+        /** Schritte mit Werten außerhalb von Typ/Bereich des Aktors, z. B. "seat.heat.driver=0". */
+        val invalidValues: List<String> = emptyList(),
+        /** Eingebettete Komfortprofile, die nicht registriert sind. */
+        val unknownProfiles: List<String> = emptyList(),
     ) {
-        /** Alle Aktoren vorhanden und bestätigt und keine fehlenden Signale. */
+        private val consistent: Boolean
+            get() = missingSignals.isEmpty() && invalidValues.isEmpty() && unknownProfiles.isEmpty()
+
+        /** Alle Aktoren vorhanden und bestätigt, keine fehlenden Signale, alle Werte gültig. */
         val readyToEnable: Boolean
-            get() = actuators.all { it.status == ActuatorStatus.READY } && missingSignals.isEmpty()
+            get() = actuators.all { it.status == ActuatorStatus.READY } && consistent
 
         /** Nur Vorhandensein (UNVERIFIED zählt noch nicht als blockierend). */
         val runnableAfterUnlock: Boolean
-            get() = actuators.none { it.status == ActuatorStatus.UNAVAILABLE } && missingSignals.isEmpty()
+            get() = actuators.none { it.status == ActuatorStatus.UNAVAILABLE } && consistent
     }
 
     /** Bericht zu einem Komfortprofil: fasst Aktorstatus und Auflösungsprobleme zusammen. */
@@ -49,8 +56,10 @@ object CapabilityFilter {
         val unknownProfiles: List<String>,
         /** Profile, die sich selbst einbetten (Zyklus). */
         val cyclicProfiles: List<String>,
+        /** Schritte mit Werten außerhalb von Typ/Bereich des Aktors. */
+        val invalidValues: List<String> = emptyList(),
     ) {
-        val resolvable: Boolean get() = unknownProfiles.isEmpty() && cyclicProfiles.isEmpty()
+        val resolvable: Boolean get() = unknownProfiles.isEmpty() && cyclicProfiles.isEmpty() && invalidValues.isEmpty()
 
         val readyToEnable: Boolean
             get() = resolvable && actuators.all { it.status == ActuatorStatus.READY }
@@ -59,9 +68,15 @@ object CapabilityFilter {
             get() = resolvable && actuators.none { it.status == ActuatorStatus.UNAVAILABLE }
     }
 
-    fun evaluate(automation: Automation, profile: VehicleProfile): Report {
-        val actuators = (automation.actions + automation.elseActions)
-            .filterIsInstance<ActionStep.Vehicle>()
+    /**
+     * Prüft eine Automation gegen ein [VehicleProfile]. Mit [registry] werden eingebettete
+     * Komfortprofile aufgelöst und mitgeprüft; unbekannte Profile werden gemeldet.
+     */
+    fun evaluate(automation: Automation, profile: VehicleProfile, registry: ProfileRegistry? = null): Report {
+        val declared = automation.actions + automation.elseActions
+        val resolved = registry?.let { ProfileResolver.resolve(declared, it) }
+        val steps = (resolved?.steps ?: declared).filterIsInstance<ActionStep.Vehicle>()
+        val actuators = steps
             .map { it.actuator }
             .distinct()
             .map { reportActuator(it, profile) }
@@ -73,18 +88,43 @@ object CapabilityFilter {
             }
             .distinct()
 
-        return Report(automation.id, actuators, missingSignals)
+        return Report(
+            automation.id,
+            actuators,
+            missingSignals,
+            invalidValues(steps, profile),
+            resolved?.unknownProfiles.orEmpty(),
+        )
     }
 
     /** Prüft ein Komfortprofil (rekursiv aufgelöst) gegen ein [VehicleProfile]. */
     fun evaluate(profileId: String, registry: ProfileRegistry, profile: VehicleProfile): ProfileReport {
         val resolved = ProfileResolver.resolveProfile(profileId, registry)
-        val actuators = resolved.steps
-            .filterIsInstance<ActionStep.Vehicle>()
+        val steps = resolved.steps.filterIsInstance<ActionStep.Vehicle>()
+        val actuators = steps
             .map { it.actuator }
             .distinct()
             .map { reportActuator(it, profile) }
-        return ProfileReport(profileId, actuators, resolved.unknownProfiles, resolved.cyclicProfiles)
+        return ProfileReport(
+            profileId,
+            actuators,
+            resolved.unknownProfiles,
+            resolved.cyclicProfiles,
+            invalidValues(steps, profile),
+        )
+    }
+
+    /** Schritte, deren Wert nicht zum Aktor passt (nur für bekannte Aktoren). */
+    private fun invalidValues(steps: List<ActionStep.Vehicle>, profile: VehicleProfile): List<String> =
+        steps.filter { step -> profile.write(step.actuator)?.accepts(step.value) == false }
+            .map { "${it.actuator}=${display(it.value)}" }
+            .distinct()
+
+    private fun display(value: SignalValue): String = when (value) {
+        is SignalValue.Num -> if (value.value % 1.0 == 0.0) value.value.toLong().toString() else value.value.toString()
+        is SignalValue.Bool -> value.value.toString()
+        is SignalValue.Enum -> value.value
+        is SignalValue.Text -> value.value
     }
 
     private fun reportActuator(actuator: String, profile: VehicleProfile): ActuatorReport {

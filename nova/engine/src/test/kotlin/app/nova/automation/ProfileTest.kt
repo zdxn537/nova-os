@@ -26,9 +26,11 @@ class ProfileTest {
     // ---- Vorlagen + Codec ----
 
     @Test
-    fun `five profile templates load`() {
+    fun `seven profile templates load`() {
         val profiles = ProfileTemplates.load()
-        assertEquals(5, profiles.size)
+        assertEquals(7, profiles.size)
+        assertTrue(profiles.any { it.id == "persoenlich" })
+        assertTrue(profiles.any { it.id == "park" })
         assertTrue(profiles.any { it.id == "winter-komfort" })
         assertTrue(profiles.any { it.id == "defrost-schnell" })
         assertTrue(profiles.first { it.id == "defrost-schnell" }.experimental)

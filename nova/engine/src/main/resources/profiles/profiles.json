@@ -2,7 +2,7 @@
   {
     "id": "komfort-basis",
     "name": "Komfort-Basis",
-    "description": "Gemeinsame Grundlage: Klima an, 21 Grad, Lueftung automatisch.",
+    "description": "Gemeinsame Grundlage: Klima an, 21 Grad, Lüftung automatisch.",
     "settings": [
       { "vehicle": "climate.power", "bool": true },
       { "vehicle": "climate.mode", "enum": "auto" },
@@ -12,7 +12,7 @@
   {
     "id": "winter-komfort",
     "name": "Winter-Komfort",
-    "description": "Warm und beschlagfrei einsteigen: Basis plus Sitz- und Lenkradheizung, Luft zu den Fuessen.",
+    "description": "Warm und beschlagfrei einsteigen: Basis plus Sitz- und Lenkradheizung, Luft zu den Füßen.",
     "settings": [
       { "profile": "komfort-basis" },
       { "vehicle": "climate.target.driver", "num": 22 },
@@ -24,8 +24,8 @@
   },
   {
     "id": "sommer-kuehl",
-    "name": "Sommer-Kuehl",
-    "description": "Schnell runterkuehlen: Basis plus Umluft, Sitzbelueftung und Luft ins Gesicht.",
+    "name": "Sommer-Kühl",
+    "description": "Schnell runterkühlen: Basis plus Umluft, Sitzbelüftung und Luft ins Gesicht.",
     "settings": [
       { "profile": "komfort-basis" },
       { "vehicle": "climate.target.driver", "num": 20 },
@@ -53,10 +53,29 @@
   {
     "id": "nacht-ambiente",
     "name": "Nacht-Ambiente",
-    "description": "Gedaempftes Umgebungslicht und leise Lueftung fuer Nachtfahrten.",
+    "description": "Gedämpftes Umgebungslicht und leise Lüftung für Nachtfahrten.",
     "settings": [
       { "vehicle": "ambient.brightness", "num": 2 },
       { "vehicle": "climate.fan", "num": 1 }
+    ]
+  },
+  {
+    "id": "persoenlich",
+    "name": "Persönlich",
+    "description": "Eigene Grundeinstellung beim Einsteigen: Basis plus angenehmes Umgebungslicht.",
+    "settings": [
+      { "profile": "komfort-basis" },
+      { "vehicle": "ambient.brightness", "num": 3 }
+    ]
+  },
+  {
+    "id": "park",
+    "name": "Parken",
+    "description": "Beim Verlassen: Klima und Heckscheibenheizung aus, Sonnenrollo zu.",
+    "settings": [
+      { "vehicle": "climate.power", "bool": false },
+      { "vehicle": "climate.defrost.rear", "bool": false },
+      { "vehicle": "sunshade", "enum": "close" }
     ]
   }
 ]

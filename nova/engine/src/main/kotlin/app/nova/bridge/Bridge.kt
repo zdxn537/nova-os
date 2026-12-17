@@ -32,3 +32,20 @@ interface VehicleSignalSource {
     fun addEventListener(listener: (Event) -> Unit)
     fun removeEventListener(listener: (Event) -> Unit)
 }
+
+/**
+ * Prüft jeden Schritt gegen das Fahrzeugprofil, bevor er die eigentliche Senke erreicht.
+ * Unbekannte oder nicht verfügbare Aktoren ergeben [ActionResult.Unavailable], Werte außerhalb
+ * von Typ/Bereich [ActionResult.Rejected]. Schützt Simulator und reale Bridge gleichermaßen.
+ */
+class ValidatingSink(
+    private val profile: app.nova.automation.VehicleProfile,
+    private val delegate: VehicleActionSink,
+) : VehicleActionSink {
+    override fun apply(step: ActionStep.Vehicle): ActionResult {
+        val spec = profile.write(step.actuator)
+        if (spec == null || !spec.available) return ActionResult.Unavailable
+        if (!spec.accepts(step.value)) return ActionResult.Rejected("value out of range")
+        return delegate.apply(step)
+    }
+}
