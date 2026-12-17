@@ -33,5 +33,8 @@ include(":home")
 project(":home").projectDir = file("samples/home")
 
 // NØVA OS – eigenes App-Modul (Fork-Erweiterung, GPL-3.0).
+// NØVA-Engine bleibt ein eigenständiges Kotlin/JVM-Projekt (nur JDK zum Testen) und wird
+// per Composite-Build eingebunden. nova-app hängt an "app.nova:nova-engine".
+includeBuild("nova/engine")
 include(":nova-app")
 project(":nova-app").projectDir = file("nova-app")

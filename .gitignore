@@ -48,3 +48,6 @@ site/assets/downloads.json
 /assets-input/
 /offline-mfi/
 /secrets/
+
+# NØVA: Release-Signatur fuer Online-Updates (nie einchecken).
+keystore.properties

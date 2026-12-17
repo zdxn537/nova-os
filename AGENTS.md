@@ -8,11 +8,16 @@ Run the CI command from `.github/workflows/android.yml` before you report a chan
 
 ```sh
 ./gradlew :shared:testDebugUnitTest :common:testDebugUnitTest :home:testDebugUnitTest \
-  :mobile:lintDebug :home:lintDebug :maphost:lintDebug \
-  :mobile:assembleDebug :home:assembleDebug :maphost:assembleDebug
+  :engine:test :nova-app:testDebugUnitTest \
+  :mobile:lintDebug :home:lintDebug :maphost:lintDebug :nova-app:lintDebug \
+  :mobile:assembleDebug :home:assembleDebug :maphost:assembleDebug :nova-app:assembleDebug
 ```
 
 Set `ANDROID_HOME` or `local.properties` if Gradle cannot find the SDK.
+
+`:engine` is the NØVA engine in `nova/engine`, a plain Kotlin/JVM build included with `includeBuild`.
+It also builds alone with only a JDK: `cd nova/engine && ./gradlew test`.
+`:nova-app:testDebugUnitTest` renders every NØVA screen to `nova-app/build/reports/nova-screens/`.
 
 ## Adding or moving a setting
 
