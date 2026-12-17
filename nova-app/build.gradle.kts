@@ -27,8 +27,8 @@ android {
         applicationId = "app.nova.os"
         minSdk = 24            // Zielgeraet DiLink 3 = API 29; 24 bleibt kompatibel.
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     signingConfigs {
