@@ -94,6 +94,9 @@ class ScreenshotTest {
 
     @Test
     fun automations() = capture(AutomationsActivity::class.java, "04-automationen") { activity ->
+        click(activity, "Winterstart einschalten")
+        click(activity, "Persönlicher Fahrzeugstart einschalten")
+        click(activity, "Sommerstart einschalten")
         click(activity, "Zündung an")
         click(activity, "Testen")
     }

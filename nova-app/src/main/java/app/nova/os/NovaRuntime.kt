@@ -11,6 +11,7 @@ import app.nova.automation.ManualOverrideRegistry
 import app.nova.automation.Profile
 import app.nova.automation.ProfileResolver
 import app.nova.automation.ProfileTemplates
+import app.nova.automation.RunHistory
 import app.nova.automation.SignalKey
 import app.nova.automation.Signals
 import app.nova.automation.SignalValue
@@ -19,12 +20,16 @@ import app.nova.automation.VehicleProfile
 import app.nova.automation.VehicleProfileCodec
 import app.nova.bridge.ActionResult
 import app.nova.bridge.BridgeOrchestrator
+import app.nova.bridge.ExecutionLog
 import app.nova.bridge.SimulatedVehicle
 import app.nova.bridge.ValidatingSink
 import app.nova.energy.EnergyAdvisor
 import app.nova.energy.EnergyHint
+import app.nova.energy.EnergyMode
+import app.nova.energy.EnergyRecorder
 import app.nova.energy.EnergySummary
 import app.nova.pet.PetModeController
+import java.io.File
 
 /**
  * Laufzeit der NØVA-Engine in der App.
@@ -34,7 +39,12 @@ import app.nova.pet.PetModeController
  * "Simulator", damit Demo-Werte nie mit echten Fahrzeugdaten verwechselt werden.
  * Für die reale Bridge wird nur Quelle/Senke ausgetauscht; Engine und Oberflächen bleiben.
  */
-class NovaRuntime(profileJson: String) {
+class NovaRuntime(
+    profileJson: String,
+    private val store: NovaStore = NovaStore.Memory(),
+    /** Wanduhr für Verlauf, Sperrzeiten und Energie-Aufzeichnung. */
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
 
     /** Woher die Fahrzeugdaten kommen. Die reale Bridge folgt in der Fahrzeugphase. */
     enum class Backend { SIMULATOR }
@@ -50,21 +60,86 @@ class NovaRuntime(profileJson: String) {
     private val sink = ValidatingSink(vehicleProfile, vehicle)
 
     private val overrides = ManualOverrideRegistry()
-    private val orchestrator = BridgeOrchestrator(
-        engine = AutomationEngine(automations, overrides),
-        source = vehicle,
-        sink = sink,
-        overrides = overrides,
-        clock = { vehicle.now() },
-        profiles = profiles,
-    )
+    private val runHistory = RunHistory()
+
+    /**
+     * Eingeschaltete Automationen. Neu ist alles aus: Der Fahrer schaltet jede Automation
+     * bewusst ein. Der Zustand gilt je Datenquelle, damit Schalter aus dem Simulator nie
+     * im echten Fahrzeug wirken.
+     */
+    private val enabledIds: MutableSet<String> = store.read(file(ENABLED_FILE)).orEmpty()
+        .lineSequence().map { it.trim() }.filter { id -> automations.any { it.id == id } }.toMutableSet()
+
+    /** Was die Automationen getan haben, neueste zuerst. */
+    val executions: ExecutionLog = store.read(file(HISTORY_FILE))?.let { ExecutionLog.fromJson(it) } ?: ExecutionLog()
+
+    /** Verlauf von Batterie, Tank und Reichweite. */
+    val energyLog: EnergyRecorder = store.read(file(ENERGY_FILE))?.let { EnergyRecorder.fromCsv(it, clock()) } ?: EnergyRecorder()
+
+    private var orchestrator = buildOrchestrator()
 
     init {
         for ((actuator, spec) in vehicleProfile.writes) {
             if (spec.available) vehicle.defineActuator(actuator, actuator)
         }
         seedDemoValues()
-        orchestrator.start()
+        if (backend == Backend.SIMULATOR && energyLog.since(clock() - EnergyRecorder.DAY_MS).size < 2) seedDemoEnergy()
+        recordEnergy()
+        vehicle.addEventListener(::onVehicleEvent)
+    }
+
+    /** Jedes Fahrzeugereignis: Automationen entscheiden lassen, dann Verlauf und Energie sichern. */
+    private fun onVehicleEvent(event: Event) {
+        val before = executions.revision
+        orchestrator.handleEvent(event)
+        if (executions.revision != before) store.write(file(HISTORY_FILE), executions.toJson())
+        recordEnergy()
+    }
+
+    private fun recordEnergy() {
+        if (energyLog.record(energy(), clock())) store.write(file(ENERGY_FILE), energyLog.toCsv())
+    }
+
+    private fun buildOrchestrator() = BridgeOrchestrator(
+        engine = AutomationEngine(automations.map { it.copy(enabled = it.id in enabledIds) }, overrides, runHistory),
+        source = vehicle,
+        sink = sink,
+        overrides = overrides,
+        clock = clock,
+        profiles = profiles,
+        executions = executions,
+    )
+
+    private fun file(name: String) = backend.name.lowercase() + "-" + name
+
+    /** Dateiname der Energie-Aufzeichnung im Datenordner. */
+    val energyFileName: String get() = file(ENERGY_FILE)
+
+    fun isEnabled(automation: Automation): Boolean = automation.id in enabledIds
+
+    /**
+     * Darf die Automation eingeschaltet werden? Im Fahrzeug nur, wenn jede Funktion bestätigt
+     * ist. Im Simulator reicht, dass sie nach der Freischaltung laufen würde.
+     */
+    fun canEnable(automation: Automation): Boolean {
+        val report = report(automation)
+        return report.readyToEnable || (backend == Backend.SIMULATOR && report.runnableAfterUnlock)
+    }
+
+    /** Schaltet eine Automation ein oder aus. Liefert false, wenn das Einschalten nicht erlaubt ist. */
+    fun setEnabled(automation: Automation, enabled: Boolean): Boolean {
+        if (enabled && !canEnable(automation)) return false
+        val changed = if (enabled) enabledIds.add(automation.id) else enabledIds.remove(automation.id)
+        if (changed) {
+            store.write(file(ENABLED_FILE), enabledIds.sorted().joinToString("\n"))
+            orchestrator = buildOrchestrator()
+        }
+        return true
+    }
+
+    fun clearHistory() {
+        executions.clear()
+        store.write(file(HISTORY_FILE), executions.toJson())
     }
 
     /** Ergebnis eines ausgeführten Fahrzeugschritts für die Anzeige. */
@@ -177,8 +252,46 @@ class NovaRuntime(profileJson: String) {
         vehicle.setSignal("climate.target.driver", SignalValue.Num(20.0))
     }
 
+    /**
+     * Demo-Verlauf der letzten 24 Stunden für den Simulator: nachts an der Wallbox geladen,
+     * morgens elektrisch zur Arbeit, nachmittags hybrid zurück. Endet genau bei den
+     * Demo-Werten aus [seedDemoValues]. Nur im Simulator, nie im Fahrzeug.
+     */
+    private fun seedDemoEnergy() {
+        data class Key(val hoursAgo: Double, val soc: Double, val fuel: Double, val mode: EnergyMode, val charging: Boolean)
+        val keys = listOf(
+            Key(24.0, 41.0, 54.0, EnergyMode.HEV, true),
+            Key(19.0, 92.0, 54.0, EnergyMode.EV, false),
+            Key(14.0, 92.0, 54.0, EnergyMode.EV, false),
+            Key(13.0, 80.0, 54.0, EnergyMode.HEV, false),
+            Key(8.0, 80.0, 54.0, EnergyMode.HEV, false),
+            Key(7.0, 72.0, 53.0, EnergyMode.HEV, false),
+            Key(3.0, 72.0, 53.0, EnergyMode.HEV, false),
+            Key(2.5, 68.0, 52.0, EnergyMode.HEV, false),
+            Key(0.0, 68.0, 52.0, EnergyMode.HEV, false),
+        )
+        val now = clock()
+        val step = 10 * EnergyRecorder.MINUTE_MS
+        for ((from, to) in keys.zipWithNext()) {
+            val start = now - (from.hoursAgo * EnergyRecorder.HOUR_MS).toLong()
+            val end = now - (to.hoursAgo * EnergyRecorder.HOUR_MS).toLong()
+            var t = start
+            while (t < end) {
+                val f = (t - start).toDouble() / (end - start)
+                val soc = from.soc + (to.soc - from.soc) * f
+                val fuel = from.fuel + (to.fuel - from.fuel) * f
+                energyLog.record(EnergySummary(soc, fuel, soc * 74.0 / 68.0, fuel * 486.0 / 52.0, from.mode, from.charging), t)
+                t += step
+            }
+        }
+        store.write(file(ENERGY_FILE), energyLog.toCsv())
+    }
+
     companion object {
         const val PROFILE_ASSET = "seal-u-dmi-dilink3.json"
+        private const val ENABLED_FILE = "automations.txt"
+        private const val HISTORY_FILE = "history.json"
+        private const val ENERGY_FILE = "energy.csv"
 
         @Volatile
         private var instance: NovaRuntime? = null
@@ -187,12 +300,29 @@ class NovaRuntime(profileJson: String) {
         fun get(context: Context): NovaRuntime = instance ?: synchronized(this) {
             instance ?: NovaRuntime(
                 context.applicationContext.assets.open(PROFILE_ASSET).bufferedReader().use { it.readText() },
+                testStore ?: NovaStore.Files(dataDir(context)),
             ).also { instance = it }
         }
 
-        /** Nur für Tests: verwirft die Laufzeit, damit jeder Test mit Demo-Werten startet. */
+        /** Nur für Tests: Speicher im Arbeitsspeicher statt auf der Platte. */
+        @Volatile
+        private var testStore: NovaStore? = null
+
+        /**
+         * Ordner für Verlauf und Energiedaten. Der app-eigene Bereich auf dem gemeinsamen
+         * Speicher braucht keine Berechtigung und ist per ADB lesbar
+         * (`/sdcard/Android/data/app.nova.os/files`).
+         */
+        @JvmStatic
+        fun dataDir(context: Context): File = context.getExternalFilesDir(null) ?: context.filesDir
+
+        /**
+         * Nur für Tests: verwirft die Laufzeit, damit jeder Test mit Demo-Werten und leerem
+         * Speicher startet. Schreibt nichts auf die Platte.
+         */
         internal fun resetForTest() {
             instance = null
+            testStore = NovaStore.Memory()
         }
     }
 }

@@ -47,6 +47,26 @@ Komfortprofile (anwenden), Automationen (einzeln testen, „Zündung an“ über
 Orchestrierung), Dog Mode (Außentemperatur simulierbar, Sicherheitshinweis), System
 (Version, Fahrzeug, CarPlay-Authentifizierung, Software-Update).
 
+## Schalter, Verlauf und Energie-Aufzeichnung
+- Automationen sind neu immer aus. Der Fahrer schaltet jede bewusst ein. Im Fahrzeug geht
+  das nur, wenn der `CapabilityFilter` sie freigibt (`readyToEnable`); im Simulator reicht
+  `runnableAfterUnlock`. „Zündung an“ lässt nur eingeschaltete Automationen laufen.
+- `ExecutionLog` (Engine, `app.nova.bridge`) hält die letzten 100 Entscheidungen fest:
+  gelaufen mit der Antwort des Fahrzeugs je Schritt, oder nicht gelaufen mit Grund
+  (Bedingung, Sperrzeit, zu oft). Abgeschaltete Automationen erscheinen nicht.
+- `EnergyRecorder` (Engine, `app.nova.energy`) speichert Batterie, Tank, Reichweiten,
+  Modus und Laden ereignisgesteuert: sofort bei Modus- oder Ladewechsel oder mindestens
+  1 Prozentpunkt Änderung, sonst höchstens alle 5 Minuten, 7 Tage lang. `totals()` liefert
+  die Bilanz (nachgeladen, verbraucht, Ladezeiten). Der Energie-Bildschirm zeigt die
+  letzten 24 Stunden als Kurve (`TrendView`, einmal aufgedeckt, danach ruhend).
+- Gespeichert wird in `Android/data/app.nova.os/files/` (per ADB lesbar, keine
+  Berechtigung): `simulator-automations.txt`, `simulator-history.json`,
+  `simulator-energy.csv`. Der Präfix trennt Simulator und echtes Fahrzeug, damit Schalter
+  aus dem Simulator nie im Auto wirken. Geschrieben wird über eine temporäre Datei und
+  Umbenennen.
+- Im Simulator füllt NØVA einen Demo-Tag (nachts geladen, zwei Fahrten), solange weniger
+  als zwei Punkte aus den letzten 24 Stunden vorliegen.
+
 `ScreenshotTest` rendert alle Bildschirme mit Robolectric (native Grafik) in 1920×1080 und im
 Hochformat nach `nova-app/build/reports/nova-screens/`. Stand siehe `docs/screenshots/nova/`.
 

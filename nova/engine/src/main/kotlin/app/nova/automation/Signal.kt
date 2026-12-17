@@ -34,6 +34,14 @@ sealed interface SignalValue {
     data class Enum(val value: String) : SignalValue
 }
 
+/** Kurze, stabile Textform eines Werts für Berichte und Verlauf: 23, 22.5, true, ON. */
+fun SignalValue.display(): String = when (this) {
+    is SignalValue.Num -> if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+    is SignalValue.Bool -> value.toString()
+    is SignalValue.Enum -> value
+    is SignalValue.Text -> value
+}
+
 /** Ein Messpunkt: Wert, Erfassungszeit (ms seit Epoche) und Qualität. */
 data class Sample(
     val value: SignalValue?,

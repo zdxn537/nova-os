@@ -117,15 +117,8 @@ object CapabilityFilter {
     /** Schritte, deren Wert nicht zum Aktor passt (nur für bekannte Aktoren). */
     private fun invalidValues(steps: List<ActionStep.Vehicle>, profile: VehicleProfile): List<String> =
         steps.filter { step -> profile.write(step.actuator)?.accepts(step.value) == false }
-            .map { "${it.actuator}=${display(it.value)}" }
+            .map { "${it.actuator}=${it.value.display()}" }
             .distinct()
-
-    private fun display(value: SignalValue): String = when (value) {
-        is SignalValue.Num -> if (value.value % 1.0 == 0.0) value.value.toLong().toString() else value.value.toString()
-        is SignalValue.Bool -> value.value.toString()
-        is SignalValue.Enum -> value.value
-        is SignalValue.Text -> value.value
-    }
 
     private fun reportActuator(actuator: String, profile: VehicleProfile): ActuatorReport {
         val spec = profile.write(actuator)

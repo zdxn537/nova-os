@@ -1,10 +1,13 @@
 package app.nova.os
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CompoundButton
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
 
 /**
@@ -12,6 +15,18 @@ import android.widget.TextView
  * Das Ergebnis der Aktion erscheint unter dem Text und blendet kurz ein.
  */
 object NovaList {
+
+    /**
+     * Schalter rechts neben der Aktion. [onChange] liefert false, wenn der neue Zustand nicht
+     * erlaubt ist; der Schalter springt dann zurück und [deniedText] erscheint darunter.
+     */
+    class Toggle(
+        val checked: Boolean,
+        val enabled: Boolean,
+        val description: String,
+        val deniedText: String,
+        val onChange: (Boolean) -> Boolean,
+    )
 
     fun item(
         context: Context,
@@ -21,6 +36,7 @@ object NovaList {
         status: Pair<String, Int>?,
         actionLabel: String,
         actionIcon: Int,
+        toggle: Toggle? = null,
         onAction: () -> String,
     ): View {
         val outer = LinearLayout(context).apply {
@@ -54,10 +70,40 @@ object NovaList {
             result.text = onAction()
             reveal(result)
         })
+        if (toggle != null) {
+            line.addView(switch(context, toggle, result), LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = NovaUi.dp(context, 24) })
+        }
         outer.addView(line)
         outer.addView(result)
         return outer
     }
+
+    /** Schalter in den NØVA-Farben: an = Tinte, aus = Rauch. Groß genug für den Finger im Auto. */
+    private fun switch(context: Context, toggle: Toggle, result: TextView): Switch = Switch(context).apply {
+        isChecked = toggle.checked
+        isEnabled = toggle.enabled
+        contentDescription = toggle.description
+        minimumHeight = NovaUi.dp(context, NovaUi.BUTTON_HEIGHT_DP)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        thumbTintList = ColorStateList(states, intArrayOf(NovaUi.INK, NovaUi.GRAPHITE))
+        trackTintList = ColorStateList(states, intArrayOf(NovaUi.INK, NovaUi.SMOKE))
+        alpha = if (toggle.enabled) 1f else 0.35f
+        setOnCheckedChangeListener(listener(toggle, result))
+    }
+
+    /** Lehnt [Toggle.onChange] ab, springt der Schalter ohne erneuten Aufruf zurück. */
+    private fun listener(toggle: Toggle, result: TextView): CompoundButton.OnCheckedChangeListener =
+        CompoundButton.OnCheckedChangeListener { button, checked ->
+            if (!toggle.onChange(checked)) {
+                button.setOnCheckedChangeListener(null)
+                button.isChecked = !checked
+                button.setOnCheckedChangeListener(listener(toggle, result))
+                result.text = toggle.deniedText
+                reveal(result)
+            }
+        }
 
     /** Fügt Einträge mit Haarlinien dazwischen in [container] ein. */
     fun fill(container: LinearLayout, items: List<View>) {

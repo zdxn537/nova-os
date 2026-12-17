@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import app.nova.energy.EnergyRecorder
 
 /** NØVA Energy: Reichweite groß, Batterie und Tank als Ringe, Details als Zeilen. */
 class EnergyActivity : Activity() {
@@ -70,7 +71,60 @@ class EnergyActivity : Activity() {
             hints.forEach { hintSection.addView(NovaUi.row(this, R.drawable.ic_warning, NovaLabels.hint(it), "", NovaUi.AMBER)) }
         }
         content.addView(hintSection, NovaUi.block(this, NovaUi.GAP_DP))
+        content.addView(trend(runtime), NovaUi.block(this, NovaUi.SECTION_GAP_DP))
     }
+
+    /** Letzte 24 Stunden: Kurve für Batterie und Tank, darunter die Bilanz. */
+    private fun trend(runtime: NovaRuntime): View {
+        val now = System.currentTimeMillis()
+        val from = now - EnergyRecorder.DAY_MS
+        val samples = runtime.energyLog.since(from)
+        val totals = runtime.energyLog.totals(from, now)
+
+        val section = NovaUi.section(this, "Letzte 24 Stunden")
+        val chart = TrendView(this).apply {
+            setData(
+                series = listOf(
+                    TrendView.Series(samples.map { it.atMs to it.fuelPercent }, NovaUi.GRAPHITE, 2f),
+                    TrendView.Series(samples.map { it.atMs to it.socPercent }, NovaUi.POLAR, 3f),
+                ),
+                charging = totals.chargingSpans,
+                fromMs = from,
+                toMs = now,
+            )
+            contentDescription = "Verlauf von Batterie und Tank der letzten 24 Stunden"
+        }
+        section.addView(chart, NovaUi.block(this, 8).apply { height = NovaUi.dp(this@EnergyActivity, 180) })
+        chart.reveal(300)
+
+        val axis = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, NovaUi.dp(context, 8), 0, NovaUi.dp(context, 8))
+            addView(legend(NovaUi.POLAR, "Batterie"))
+            addView(legend(NovaUi.GRAPHITE, "Tank"), spaced())
+            addView(legend(NovaUi.LEAF, "Laden"), spaced())
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(NovaUi.text(context, "vor 24 h bis jetzt", 15f, NovaUi.GRAPHITE))
+        }
+        section.addView(axis)
+
+        val rows = listOf(
+            NovaUi.row(this, R.drawable.ic_plug, "Nachgeladen", NovaUi.format(totals.batteryGained, "%")),
+            NovaUi.row(this, R.drawable.ic_bolt, "Batterie verbraucht", NovaUi.format(totals.batteryUsed, "%")),
+            NovaUi.row(this, R.drawable.ic_fuel, "Tank verbraucht", NovaUi.format(totals.fuelUsed, "%")),
+            NovaUi.row(this, R.drawable.ic_download, "Aufzeichnung (CSV)", "Android/data/$packageName/files/${runtime.energyFileName}", NovaUi.GRAPHITE),
+        )
+        rows.forEach { row ->
+            section.addView(NovaUi.hairline(this))
+            section.addView(row)
+        }
+        return section
+    }
+
+    private fun legend(color: Int, label: String): View = NovaUi.status(this, label, color)
+
+    private fun spaced() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        .apply { marginStart = NovaUi.dp(this@EnergyActivity, 24) }
 
     /** Ringanzeige mit Symbol und Prozent in der Mitte, Beschriftung darunter. */
     private fun gauge(label: String, iconRes: Int, percent: Double?, color: Int, delayMs: Long): View {

@@ -83,6 +83,115 @@ class RingView(
 }
 
 /**
+ * Verlaufskurve für Prozentwerte (0–100) über ein Zeitfenster, z. B. Batterie und Tank der
+ * letzten 24 Stunden. Haarlinien bei 0, 50 und 100 %, Ladezeiten als grüner Strich am Boden.
+ * Die Kurve wird einmal von links aufgedeckt und ruht danach; Pfade entstehen nur bei
+ * Größenänderung, nicht pro Bild.
+ */
+class TrendView(context: Context) : View(context) {
+
+    /** Eine Linie: Zeitpunkte in ms, Werte in Prozent; null unterbricht die Linie. */
+    class Series(val points: List<Pair<Long, Double?>>, val color: Int, val strokeDp: Float)
+
+    private val density = resources.displayMetrics.density
+    private var series: List<Series> = emptyList()
+    private var charging: List<LongRange> = emptyList()
+    private var fromMs = 0L
+    private var toMs = 1L
+    private var paths: List<Pair<android.graphics.Path, Paint>> = emptyList()
+    private var shown = 1f
+
+    private val grid = Paint().apply {
+        color = NovaUi.SMOKE
+        strokeWidth = density
+    }
+    private val chargePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = NovaUi.LEAF
+        strokeWidth = 3 * density
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    fun setData(series: List<Series>, charging: List<LongRange>, fromMs: Long, toMs: Long) {
+        this.series = series
+        this.charging = charging
+        this.fromMs = fromMs
+        this.toMs = maxOf(toMs, fromMs + 1)
+        rebuild()
+        invalidate()
+    }
+
+    /** Deckt die Kurve einmal von links auf; ohne Animationen sofort vollständig. */
+    fun reveal(delayMs: Long = 0) {
+        if (!NovaMotion.enabled(context)) {
+            shown = 1f
+            invalidate()
+            return
+        }
+        shown = 0f
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900
+            startDelay = delayMs
+            interpolator = NovaMotion.EASE_OUT
+            addUpdateListener { shown = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = rebuild()
+
+    private fun pad() = 4 * density
+
+    private fun x(t: Long): Float = pad() + (width - 2 * pad()) * ((t - fromMs).toFloat() / (toMs - fromMs))
+
+    private fun y(percent: Double): Float {
+        val usable = height - 2 * pad() - 10 * density // unten Platz für den Ladestrich
+        return pad() + usable * (1f - (percent.coerceIn(0.0, 100.0) / 100.0).toFloat())
+    }
+
+    private fun rebuild() {
+        if (width == 0 || height == 0) return
+        paths = series.map { s ->
+            val path = android.graphics.Path()
+            var drawing = false
+            var lastValue: Double? = null
+            for ((t, v) in s.points) {
+                if (v == null) {
+                    drawing = false
+                    lastValue = null
+                    continue
+                }
+                val px = x(t.coerceIn(fromMs, toMs))
+                if (drawing) path.lineTo(px, y(v)) else path.moveTo(px, y(v))
+                drawing = true
+                lastValue = v
+            }
+            // Letzten Stand bis "jetzt" weiterführen: unverändert heißt, der Wert gilt noch.
+            lastValue?.let { path.lineTo(x(toMs), y(it)) }
+            path to Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = s.strokeDp * density
+                strokeJoin = Paint.Join.ROUND
+                strokeCap = Paint.Cap.ROUND
+                color = s.color
+            }
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        for (p in listOf(0.0, 50.0, 100.0)) canvas.drawLine(pad(), y(p), width - pad(), y(p), grid)
+        val clipRight = pad() + (width - 2 * pad()) * shown
+        canvas.save()
+        canvas.clipRect(0f, 0f, clipRight + pad(), height.toFloat())
+        val bottom = height - pad() - 2 * density
+        for (range in charging) {
+            canvas.drawLine(x(range.first.coerceIn(fromMs, toMs)), bottom, x(range.last.coerceIn(fromMs, toMs)), bottom, chargePaint)
+        }
+        for ((path, paint) in paths) canvas.drawPath(path, paint)
+        canvas.restore()
+    }
+}
+
+/**
  * Das NØVA-Zeichen Ø als Linie: erst läuft der Ring, dann schneidet der Strich hindurch.
  * [progress] 0..1 steuert beides; ohne Animation wird es fertig gezeichnet.
  */

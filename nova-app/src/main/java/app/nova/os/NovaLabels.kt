@@ -5,6 +5,7 @@ import app.nova.automation.CapabilityFilter
 import app.nova.automation.SignalValue
 import app.nova.automation.Trigger
 import app.nova.bridge.ActionResult
+import app.nova.bridge.ExecutionLog
 import app.nova.energy.EnergyHint
 import app.nova.energy.EnergyMode
 import java.util.Locale
@@ -104,6 +105,23 @@ object NovaLabels {
         AutomationEngine.SkipReason.COOLDOWN -> "Wartezeit läuft"
         AutomationEngine.SkipReason.RATE_LIMIT -> "zu oft ausgeführt"
         AutomationEngine.SkipReason.CONDITION_NOT_MET -> "Bedingung nicht erfüllt"
+    }
+
+    /** Ergebnis im Verlauf: Text und Farbe. Grün nur, wenn das Fahrzeug jeden Schritt angenommen hat. */
+    fun execution(outcome: ExecutionLog.Outcome): Pair<String, Int> = when (outcome) {
+        is ExecutionLog.Outcome.Skipped -> skip(outcome.reason).replaceFirstChar { it.uppercase() } to NovaUi.GRAPHITE
+        is ExecutionLog.Outcome.Ran -> {
+            val ok = outcome.steps.count { it.ok }
+            val total = outcome.steps.size
+            val held = outcome.droppedForManual.size + outcome.droppedForConflict.size
+            val text = when {
+                total == 0 && held == 0 -> "Gelaufen"
+                ok == total && held == 0 -> if (total == 1) "1 Schritt" else "$total Schritte"
+                ok == total -> "$ok ausgeführt, $held zurückgehalten"
+                else -> "$ok von $total ausgeführt"
+            }
+            text to if (ok == total) (if (held == 0) NovaUi.LEAF else NovaUi.AMBER) else NovaUi.CORAL
+        }
     }
 
     /** Status eines Aktorberichts: Text und Farbe für das Badge. */

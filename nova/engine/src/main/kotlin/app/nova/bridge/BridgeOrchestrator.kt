@@ -6,6 +6,7 @@ import app.nova.automation.Event
 import app.nova.automation.ManualOverrideRegistry
 import app.nova.automation.ProfileRegistry
 import app.nova.automation.ProfileResolver
+import app.nova.automation.display
 
 /**
  * Verbindet Fahrzeug (Quelle + Senke) mit der [AutomationEngine]. Reine Orchestrierung,
@@ -28,6 +29,8 @@ class BridgeOrchestrator(
     private val scheduler: (Long, () -> Unit) -> Unit = { _, run -> run() },
     /** Wenn gesetzt, werden [ActionStep.ActivateProfile] in Fahrzeugschritte aufgelöst. */
     private val profiles: ProfileRegistry? = null,
+    /** Wenn gesetzt, landet jede Entscheidung mit den Antworten des Fahrzeugs im Verlauf. */
+    private val executions: ExecutionLog? = null,
 ) {
     data class AppliedStep(val automationId: String, val step: ActionStep, val result: ActionResult?)
 
@@ -48,24 +51,38 @@ class BridgeOrchestrator(
         }
 
         val snapshot = source.snapshot()
-        val decisions = engine.onEvent(event, snapshot, clock())
+        val now = clock()
+        val decisions = engine.onEvent(event, snapshot, now)
+        val trigger = if (event.value == null) event.type else "${event.type}=${event.value}"
         for (decision in decisions) {
-            if (decision is AutomationEngine.Decision.Fired) {
-                executePlan(decision.automationId, decision.plan)
+            val outcome = when (decision) {
+                is AutomationEngine.Decision.Fired -> {
+                    val results = mutableListOf<ExecutionLog.StepResult>()
+                    for (step in decision.plan) executeStep(decision.automationId, step, results)
+                    ExecutionLog.Outcome.Ran(decision.branch, results, decision.droppedForManual, decision.droppedForConflict)
+                }
+                is AutomationEngine.Decision.Skipped -> ExecutionLog.Outcome.Skipped(decision.reason)
             }
+            executions?.add(ExecutionLog.Entry(now, decision.automationId, trigger, outcome))
         }
     }
 
-    private fun executePlan(automationId: String, plan: List<ActionStep>) {
-        for (step in plan) executeStep(automationId, step)
-    }
-
-    private fun executeStep(automationId: String, step: ActionStep) {
+    private fun executeStep(automationId: String, step: ActionStep, results: MutableList<ExecutionLog.StepResult>) {
         when (step) {
             is ActionStep.Wait -> scheduler(step.millis) { /* Folgeausführung bei Timern */ }
             is ActionStep.Vehicle -> {
                 val result = sink.apply(step)
                 _log += AppliedStep(automationId, step, result)
+                results += ExecutionLog.StepResult(
+                    actuator = step.actuator,
+                    value = step.value.display(),
+                    ok = result == ActionResult.Applied,
+                    reason = when (result) {
+                        ActionResult.Applied -> null
+                        ActionResult.Unavailable -> "unavailable"
+                        is ActionResult.Rejected -> result.reason
+                    },
+                )
             }
             is ActionStep.ActivateProfile -> {
                 // Marker protokollieren, dann – falls eine Registry vorhanden ist – entfalten.
@@ -73,7 +90,7 @@ class BridgeOrchestrator(
                 val registry = profiles ?: return
                 val resolved = ProfileResolver.resolve(listOf(step), registry)
                 // resolved.steps enthält nur noch Vehicle/Wait (keine Rekursionsgefahr).
-                for (resolvedStep in resolved.steps) executeStep(automationId, resolvedStep)
+                for (resolvedStep in resolved.steps) executeStep(automationId, resolvedStep, results)
             }
         }
     }

@@ -14,10 +14,16 @@ import org.junit.Test
 /** Prüft die App-Laufzeit gegen das Fahrzeugprofil des SEAL U und den Simulator. */
 class NovaRuntimeTest {
 
-    private fun runtime(): NovaRuntime {
+    private val now = 1_800_000_000_000L
+
+    private fun runtime(store: NovaStore = NovaStore.Memory(), clock: () -> Long = { now }): NovaRuntime {
         val file = listOf("../nova/vehicle-profiles/seal-u-dmi-dilink3.json", "nova/vehicle-profiles/seal-u-dmi-dilink3.json")
             .map { File(it) }.first { it.exists() }
-        return NovaRuntime(file.readText())
+        return NovaRuntime(file.readText(), store, clock)
+    }
+
+    private fun NovaRuntime.enable(vararg ids: String) = ids.forEach { id ->
+        assertTrue(id, setEnabled(automations.first { it.id == id }, true))
     }
 
     @Test
@@ -77,9 +83,53 @@ class NovaRuntimeTest {
 
     @Test
     fun ignitionRunsTheColdWeatherAutomationsOnly() {
-        val ran = runtime().simulatePowerOn()
+        val rt = runtime()
+        rt.enable("winterstart", "sommerstart")
+        val ran = rt.simulatePowerOn()
         assertTrue(ran.contains("winterstart"))
         assertFalse(ran.contains("sommerstart"))
+    }
+
+    @Test
+    fun nothingRunsUntilTheDriverSwitchesItOn() {
+        val rt = runtime()
+        assertTrue(rt.automations.none { rt.isEnabled(it) })
+        assertTrue(rt.simulatePowerOn().isEmpty())
+        assertTrue(rt.executions.entries.isEmpty())
+    }
+
+    @Test
+    fun switchesAndHistorySurviveARestartButStayWithTheSimulator() {
+        val store = NovaStore.Memory()
+        val first = runtime(store)
+        first.enable("winterstart", "sommerstart")
+        first.simulatePowerOn()
+        val entries = first.executions.entries
+        assertEquals(setOf("winterstart", "sommerstart"), entries.map { it.automationId }.toSet())
+        assertTrue(entries.first { it.automationId == "sommerstart" }.outcome is app.nova.bridge.ExecutionLog.Outcome.Skipped)
+
+        val second = runtime(store)
+        assertTrue(second.isEnabled(second.automations.first { it.id == "winterstart" }))
+        assertEquals(entries, second.executions.entries)
+        assertTrue(store.files.keys.all { it.startsWith("simulator-") })
+
+        second.setEnabled(second.automations.first { it.id == "winterstart" }, false)
+        second.clearHistory()
+        val third = runtime(store)
+        assertFalse(third.isEnabled(third.automations.first { it.id == "winterstart" }))
+        assertTrue(third.executions.entries.isEmpty())
+    }
+
+    @Test
+    fun simulatorShowsADayOfEnergyHistoryEndingAtTheCurrentValues() {
+        val rt = runtime()
+        val day = rt.energyLog.since(now - app.nova.energy.EnergyRecorder.DAY_MS)
+        assertTrue(day.size > 10)
+        assertEquals(68.0, day.last().socPercent!!, 0.5)
+        val totals = rt.energyLog.totals(now - app.nova.energy.EnergyRecorder.DAY_MS, now)
+        assertEquals(51.0, totals.batteryGained, 1.0)
+        assertEquals(24.0, totals.batteryUsed, 1.0)
+        assertEquals(1, totals.chargingSpans.size)
     }
 
     @Test
