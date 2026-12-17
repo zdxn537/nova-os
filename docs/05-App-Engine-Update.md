@@ -60,6 +60,13 @@ Hochformat nach `nova-app/build/reports/nova-screens/`. Stand siehe `docs/screen
   (`nova-app/keystore.properties`, gitignoriert). Ohne ihn ist kein Update möglich.
 - Veröffentlichen: `scripts/nova-release.sh` (Version in `nova-app/build.gradle.kts` erhöhen).
 - Der Updater liest ohne Token; das Repository muss daher öffentlich sein.
+  Es liegt unter `https://github.com/zdxn537/nova-os` (Remote `github`).
+- Release-Schlüssel: `%USERPROFILE%\.nova-signing\nova-release.jks` (PKCS12, Alias `nova`,
+  RSA 4096, 100 Jahre gültig). Zertifikat SHA-256:
+  `be8f4577d2e6ccda07d19973d87bfb6d29d0b35feefd5bc275d4012509f62492`.
+  Eine Kopie der Passwortdatei liegt daneben. Beides außerhalb des Repos sichern.
+- Der erste Wechsel von einem Debug-Build zum signierten Release-Build braucht eine
+  Neuinstallation, weil sich die Signatur ändert. Danach laufen Updates über die App.
 
 ## Offen (braucht das Auto)
 Echte Bridge statt Simulator, FID-Verifikation (`verified:true`), CarPlay-Engine einbetten,
