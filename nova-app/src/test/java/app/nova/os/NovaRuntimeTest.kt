@@ -128,6 +128,38 @@ class NovaRuntimeTest {
     }
 
     @Test
+    fun ownProfilesBuildOnTemplatesAndCannotBeDeletedWhileUsed() {
+        val store = NovaStore.Memory()
+        val rt = runtime(store)
+        val profile = app.nova.automation.Profile(
+            id = rt.newProfileId("Langstrecke"),
+            name = "Langstrecke",
+            settings = listOf(
+                app.nova.automation.ActionStep.ActivateProfile("komfort-basis"),
+                app.nova.automation.ActionStep.Vehicle("seat.vent.driver", SignalValue.Num(2.0)),
+            ),
+        )
+        assertTrue(rt.saveProfile(profile).isEmpty())
+        val steps = rt.activate(rt.profiles.get(profile.id)!!)
+        assertTrue(steps.any { it.actuator == "climate.power" } && steps.any { it.actuator == "seat.vent.driver" })
+
+        val automation = app.nova.automation.Automation(
+            id = rt.newAutomationId("Fernfahrt"), name = "Fernfahrt",
+            triggers = listOf(app.nova.automation.Trigger.Manual("x")),
+            actions = listOf(app.nova.automation.ActionStep.ActivateProfile(profile.id)),
+        )
+        assertTrue(rt.saveAutomation(automation).isEmpty())
+        assertFalse(rt.deleteProfile(profile.id))
+        assertEquals(listOf("Fernfahrt"), rt.profileUsedBy(profile.id))
+
+        val again = runtime(store)
+        assertEquals(listOf("Langstrecke"), again.userProfiles.map { it.name })
+        again.deleteAutomation(automation.id)
+        assertTrue(again.deleteProfile(profile.id))
+        assertTrue(runtime(store).userProfiles.isEmpty())
+    }
+
+    @Test
     fun nothingRunsUntilTheDriverSwitchesItOn() {
         val rt = runtime()
         assertTrue(rt.automations.none { rt.isEnabled(it) })

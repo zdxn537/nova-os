@@ -17,6 +17,8 @@ import app.nova.automation.Signals
 import app.nova.automation.SignalValue
 import app.nova.automation.Trigger
 import app.nova.automation.UserAutomations
+import app.nova.automation.UserProfiles
+import app.nova.automation.ProfileRegistry
 import app.nova.automation.VehicleProfile
 import app.nova.automation.VehicleProfileCodec
 import app.nova.bridge.ActionResult
@@ -61,7 +63,16 @@ class NovaRuntime(
 
     /** Vorlagen und eigene Automationen. */
     val automations: List<Automation> get() = templates + userAutomations
-    val profiles = ProfileTemplates.registry()
+
+    val profileTemplates: List<Profile> = ProfileTemplates.load()
+
+    /** Eigene Komfortprofile des Fahrers. */
+    var userProfiles: List<Profile> = UserProfiles.decode(store.read(USER_PROFILES_FILE))
+        private set
+
+    /** Vorlagen und eigene Komfortprofile. */
+    var profiles: ProfileRegistry = ProfileRegistry(profileTemplates + userProfiles)
+        private set
     val pet = PetModeController()
 
     /** Jeder Schreibzugriff läuft durch die Profilprüfung (Typ, Bereich, Verfügbarkeit). */
@@ -145,6 +156,38 @@ class NovaRuntime(
         store.write(USER_AUTOMATIONS_FILE, UserAutomations.encode(userAutomations))
         orchestrator = buildOrchestrator()
         return emptyList()
+    }
+
+    fun isUserProfile(profile: Profile): Boolean = UserProfiles.isUser(profile)
+
+    fun newProfileId(name: String): String = UserProfiles.newId(name, profiles.all.map { it.id } + automations.map { it.id })
+
+    /** Sichert ein eigenes Komfortprofil, wenn es geprüft in Ordnung ist; liefert sonst die Gründe. */
+    fun saveProfile(profile: Profile): List<UserProfiles.Problem> {
+        require(UserProfiles.isUser(profile)) { "nur eigene Profile" }
+        val problems = UserProfiles.problems(profile, vehicleProfile, profiles.all)
+        if (problems.isNotEmpty()) return problems
+        userProfiles = UserProfiles.upsert(userProfiles, profile)
+        persistProfiles()
+        return emptyList()
+    }
+
+    /** Namen der Automationen und Profile, die dieses Profil verwenden. */
+    fun profileUsedBy(id: String): List<String> = UserProfiles.usedBy(id, automations, profiles.all)
+
+    /** Löscht ein eigenes Profil, wenn nichts es mehr verwendet. Liefert false, wenn es noch gebraucht wird. */
+    fun deleteProfile(id: String): Boolean {
+        if (!id.startsWith(UserProfiles.ID_PREFIX)) return false
+        if (profileUsedBy(id).isNotEmpty()) return false
+        userProfiles = userProfiles.filter { it.id != id }
+        persistProfiles()
+        return true
+    }
+
+    private fun persistProfiles() {
+        store.write(USER_PROFILES_FILE, UserProfiles.encode(userProfiles))
+        profiles = ProfileRegistry(profileTemplates + userProfiles)
+        orchestrator = buildOrchestrator()
     }
 
     fun deleteAutomation(id: String) {
@@ -345,6 +388,7 @@ class NovaRuntime(
         private const val CLIMATE_TARGET = "climate.target.driver"
         private const val ENABLED_FILE = "automations.txt"
         private const val USER_AUTOMATIONS_FILE = "user-automations.json"
+        private const val USER_PROFILES_FILE = "user-profiles.json"
         private const val HISTORY_FILE = "history.json"
         private const val ENERGY_FILE = "energy.csv"
 

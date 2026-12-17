@@ -8,10 +8,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.nova.automation.ActionStep
 import app.nova.automation.Automation
 import app.nova.automation.Condition
 import app.nova.automation.Op
@@ -36,7 +34,7 @@ class AutomationEditorActivity : Activity() {
     private lateinit var triggerRow: LinearLayout
     private lateinit var conditionRow: LinearLayout
     private lateinit var thresholdRow: LinearLayout
-    private lateinit var steps: LinearLayout
+    private lateinit var steps: StepsEditor
     private lateinit var message: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,18 +66,9 @@ class AutomationEditorActivity : Activity() {
         updateThreshold()
 
         val thenCard = NovaUi.section(this, "Dann")
-        steps = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        thenCard.addView(steps)
-        val add = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, NovaUi.dp(context, 12), 0, NovaUi.dp(context, 16))
-        }
-        add.addView(NovaUi.button(this, "Funktion", iconRes = R.drawable.ic_plus) { addVehicleStep() })
-        add.addView(NovaUi.button(this, "Komfortprofil", iconRes = R.drawable.ic_person) { addProfileStep() }, spaced())
-        add.addView(NovaUi.button(this, "Warten", iconRes = R.drawable.ic_timer) { addWaitStep() }, spaced())
-        thenCard.addView(add)
+        steps = StepsEditor(this, runtime, draft.actions)
+        thenCard.addView(steps.view)
         content.addView(thenCard, NovaUi.block(this, NovaUi.GAP_DP))
-        renderSteps()
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(NovaUi.button(this, "Sichern", filled = true, iconRes = R.drawable.ic_check) { save() })
@@ -141,95 +130,6 @@ class AutomationEditorActivity : Activity() {
         NovaForms.setChoice(thresholdRow, thresholdLabel())
     }
 
-    // Schritte
-
-    private fun renderSteps() {
-        steps.removeAllViews()
-        if (draft.actions.isEmpty()) {
-            steps.addView(NovaUi.text(this, "Noch kein Schritt. Füge eine Funktion, ein Komfortprofil oder eine Wartezeit hinzu.", 16f, NovaUi.GRAPHITE)
-                .apply { setPadding(0, NovaUi.dp(context, 8), 0, NovaUi.dp(context, 4)) })
-            return
-        }
-        draft.actions.forEachIndexed { index, step ->
-            if (index > 0) steps.addView(NovaUi.hairline(this))
-            val line = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val row = when (step) {
-                is ActionStep.Vehicle -> NovaForms.choiceRow(this, R.drawable.ic_tune, NovaLabels.actuator(step.actuator),
-                    NovaForms.valueLabel(step.value, step.actuator)) { changeValue(index, step) }
-                is ActionStep.ActivateProfile -> NovaForms.choiceRow(this, R.drawable.ic_person, "Komfortprofil",
-                    runtime.profiles.get(step.profileId)?.name ?: step.profileId) { changeProfile(index) }
-                is ActionStep.Wait -> NovaForms.choiceRow(this, R.drawable.ic_timer, "Warten",
-                    NovaLabels.duration(step.millis)) { changeWait(index) }
-            }
-            line.addView(row, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            line.addView(removeButton(index), LinearLayout.LayoutParams(NovaUi.dp(this, 52), NovaUi.dp(this, 52))
-                .apply { marginStart = NovaUi.dp(this@AutomationEditorActivity, 12) })
-            steps.addView(line)
-        }
-    }
-
-    private fun removeButton(index: Int): View = FrameLayout(this).apply {
-        background = NovaUi.circle(NovaUi.SURFACE_2)
-        addView(NovaUi.text(context, "✕", 18f, NovaUi.GRAPHITE).apply { gravity = Gravity.CENTER },
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        contentDescription = "Schritt entfernen"
-        NovaUi.pressable(this) {
-            draft = draft.copy(actions = draft.actions.filterIndexed { i, _ -> i != index })
-            renderSteps()
-        }
-    }
-
-    private fun setStep(index: Int?, step: ActionStep) {
-        val list = draft.actions.toMutableList()
-        if (index == null) list += step else list[index] = step
-        draft = draft.copy(actions = list)
-        renderSteps()
-    }
-
-    /** Aktoren, die das Fahrzeugprofil kennt und für die es Werte gibt, nach Namen sortiert. */
-    private fun actuators() = runtime.vehicleProfile.writes.values
-        .filter { it.available && NovaForms.valueOptions(it).isNotEmpty() }
-        .sortedBy { NovaLabels.actuator(it.actuator) }
-
-    private fun addVehicleStep() {
-        val specs = actuators()
-        NovaForms.choose(this, "Funktion", specs.map { NovaLabels.actuator(it.actuator) }) { i ->
-            val spec = specs[i]
-            val options = NovaForms.valueOptions(spec)
-            NovaForms.choose(this, NovaLabels.actuator(spec.actuator), options.map { NovaForms.valueLabel(it, spec.actuator) }) { j ->
-                setStep(null, ActionStep.Vehicle(spec.actuator, options[j]))
-            }
-        }
-    }
-
-    private fun changeValue(index: Int, step: ActionStep.Vehicle) {
-        val spec = runtime.vehicleProfile.write(step.actuator) ?: return
-        val options = NovaForms.valueOptions(spec)
-        NovaForms.choose(this, NovaLabels.actuator(step.actuator), options.map { NovaForms.valueLabel(it, step.actuator) }) { j ->
-            setStep(index, step.copy(value = options[j]))
-        }
-    }
-
-    private fun addProfileStep() = pickProfile { setStep(null, ActionStep.ActivateProfile(it)) }
-
-    private fun changeProfile(index: Int) = pickProfile { setStep(index, ActionStep.ActivateProfile(it)) }
-
-    private fun pickProfile(onPick: (String) -> Unit) {
-        val all = runtime.profiles.all
-        NovaForms.choose(this, "Komfortprofil", all.map { it.name }) { onPick(all[it].id) }
-    }
-
-    private fun addWaitStep() = pickWait { setStep(null, ActionStep.Wait(it)) }
-
-    private fun changeWait(index: Int) = pickWait { setStep(index, ActionStep.Wait(it)) }
-
-    private fun pickWait(onPick: (Long) -> Unit) {
-        NovaForms.choose(this, "Warten", WAIT_MINUTES.map { "$it min" }) { onPick(WAIT_MINUTES[it] * 60_000L) }
-    }
-
     // Sichern, Testen, Löschen
 
     /** Entwurf mit Name und endgültiger ID; ein Schnellzugriff trägt die ID der Automation. */
@@ -237,7 +137,7 @@ class AutomationEditorActivity : Activity() {
         val name = nameInput.text.toString().trim()
         val id = existingId ?: runtime.newAutomationId(name)
         val triggers = draft.triggers.map { if (it is Trigger.Manual) Trigger.Manual(id) else it }
-        return draft.copy(id = id, name = name, triggers = triggers)
+        return draft.copy(id = id, name = name, triggers = triggers, actions = steps.steps)
     }
 
     private fun save() {
@@ -321,8 +221,6 @@ class AutomationEditorActivity : Activity() {
             ConditionKind("Außentemperatur mindestens", "temp.outside", Op.GE, TEMPS, 25.0, "°C"),
             ConditionKind("Batterie höchstens", "battery.soc", Op.LE, PERCENT, 30.0, "%"),
         )
-
-        private val WAIT_MINUTES = listOf(1L, 2L, 5L, 10L, 15L, 20L, 30L)
 
         fun problemText(problem: UserAutomations.Problem): String = when (problem) {
             UserAutomations.Problem.NAME_MISSING -> "Gib der Automation einen Namen."

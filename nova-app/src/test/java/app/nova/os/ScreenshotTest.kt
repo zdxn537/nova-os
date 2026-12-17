@@ -129,6 +129,29 @@ class ScreenshotTest {
     }
 
     @Test
+    fun profileEditor() {
+        val runtime = NovaRuntime.get(RuntimeEnvironment.getApplication())
+        val profile = app.nova.automation.Profile(
+            id = "eigen-langstrecke",
+            name = "Langstrecke",
+            description = "Entspannt über die Autobahn",
+            settings = listOf(
+                app.nova.automation.ActionStep.ActivateProfile("komfort-basis"),
+                app.nova.automation.ActionStep.Vehicle("seat.vent.driver", app.nova.automation.SignalValue.Num(2.0)),
+                app.nova.automation.ActionStep.Vehicle("ambient.brightness", app.nova.automation.SignalValue.Num(3.0)),
+            ),
+        )
+        assertTrue(runtime.saveProfile(profile).isEmpty())
+        val intent = android.content.Intent(RuntimeEnvironment.getApplication(), ProfileEditorActivity::class.java)
+            .putExtra(ProfileEditorActivity.EXTRA_ID, profile.id)
+        val controller = Robolectric.buildActivity(ProfileEditorActivity::class.java, intent).setup()
+        advanceTo(1500)
+        click(controller.get(), "Anwenden")
+        render(controller.get(), "10-profil-editor")
+        controller.pause().stop().destroy()
+    }
+
+    @Test
     fun dogMode() = capture(PetModeActivity::class.java, "05-dog-mode") { activity ->
         click(activity, "Dog Mode starten")
     }
