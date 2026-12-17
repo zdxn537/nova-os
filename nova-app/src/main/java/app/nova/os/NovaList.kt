@@ -2,6 +2,7 @@ package app.nova.os
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -41,13 +42,13 @@ object NovaList {
     ): View {
         val outer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, NovaUi.dp(context, 20), 0, NovaUi.dp(context, 20))
+            setPadding(0, NovaUi.dp(context, 18), 0, NovaUi.dp(context, 18))
         }
         val line = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        line.addView(NovaUi.ringIcon(context, iconRes, 56))
+        line.addView(NovaUi.tileColor(iconRes)?.let { NovaUi.tile(context, iconRes, 52, it) } ?: NovaUi.ringIcon(context, iconRes, 52))
 
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -64,7 +65,7 @@ object NovaList {
 
         val result = NovaUi.text(context, "", 16f, NovaUi.GRAPHITE).apply {
             visibility = View.GONE
-            setPadding(NovaUi.dp(context, 76), NovaUi.dp(context, 14), 0, 0)
+            setPadding(NovaUi.dp(context, 72), NovaUi.dp(context, 14), 0, 0)
         }
         line.addView(NovaUi.button(context, actionLabel, iconRes = actionIcon) {
             result.text = onAction()
@@ -80,15 +81,15 @@ object NovaList {
         return outer
     }
 
-    /** Schalter in den NØVA-Farben: an = Tinte, aus = Rauch. Groß genug für den Finger im Auto. */
+    /** Schalter wie in iOS: an = Grün, aus = Grau, Knopf weiß. Groß genug für den Finger im Auto. */
     private fun switch(context: Context, toggle: Toggle, result: TextView): Switch = Switch(context).apply {
         isChecked = toggle.checked
         isEnabled = toggle.enabled
         contentDescription = toggle.description
         minimumHeight = NovaUi.dp(context, NovaUi.BUTTON_HEIGHT_DP)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        thumbTintList = ColorStateList(states, intArrayOf(NovaUi.INK, NovaUi.GRAPHITE))
-        trackTintList = ColorStateList(states, intArrayOf(NovaUi.INK, NovaUi.SMOKE))
+        thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        trackTintList = ColorStateList(states, intArrayOf(NovaUi.LEAF, NovaUi.SMOKE))
         alpha = if (toggle.enabled) 1f else 0.35f
         setOnCheckedChangeListener(listener(toggle, result))
     }
@@ -105,12 +106,14 @@ object NovaList {
             }
         }
 
-    /** Fügt Einträge mit Haarlinien dazwischen in [container] ein. */
+    /** Legt die Einträge als Karte mit Haarlinien dazwischen in [container]. */
     fun fill(container: LinearLayout, items: List<View>) {
+        val card = NovaUi.card(container.context)
         items.forEachIndexed { index, view ->
-            if (index > 0) container.addView(NovaUi.hairline(container.context))
-            container.addView(view)
+            if (index > 0) card.addView(NovaUi.hairline(container.context))
+            card.addView(view)
         }
+        container.addView(card)
     }
 
     /** Ergebnis einblenden: kurzes Alpha/Translation, Antwort auf die Aktion. */

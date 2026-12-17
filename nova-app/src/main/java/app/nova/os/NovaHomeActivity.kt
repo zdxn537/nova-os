@@ -11,7 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
@@ -23,22 +23,32 @@ import java.util.Locale
 /**
  * NØVA Home – Launcher.
  *
- * Uhr und Fahrzeugstatus, CarPlay als große Fläche, darunter die NØVA-Funktionen als
- * Ring-Symbole. Beim Kaltstart einmal das Intro: der Ø-Ring zeichnet sich, der Strich
+ * Statusleiste, links das Fahrzeug mit Reichweite, rechts CarPlay und zwei Karten, unten
+ * ein Dock mit den NØVA-Funktionen und dem Klimaregler. Beim Kaltstart einmal das Intro: der Ø-Ring zeichnet sich, der Strich
  * schneidet hindurch, dann erscheint der Startbildschirm. Native Views, nur einmalige
  * Animationen (Alpha, Scale, Translation), keine Dauerschleifen.
  */
 class NovaHomeActivity : Activity() {
 
-    private val tileValues = mutableMapOf<Tile, TextView>()
+    private lateinit var rangeView: TextView
+    private lateinit var rangeDetail: TextView
+    private lateinit var batteryBar: CapsuleBar
+    private lateinit var batteryPill: TextView
+    private lateinit var outsideView: TextView
+    private lateinit var parkState: TextView
+    private lateinit var climateCardValue: TextView
+    private lateinit var climateCardDetail: TextView
+    private lateinit var automationCardValue: TextView
+    private lateinit var automationCardDetail: TextView
+    private lateinit var dockTemp: TextView
     private lateinit var dateView: TextView
-    private lateinit var statusView: TextView
     private val dateFormat = SimpleDateFormat("EEEE, d. MMMM", Locale.GERMANY)
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = updateDate()
     }
 
-    private enum class Tile(val title: String, val icon: Int, val target: Class<out Activity>) {
+    /** Funktionen im Dock, links und rechts vom Klimaregler. */
+    private enum class Feature(val title: String, val icon: Int, val target: Class<out Activity>) {
         ENERGY("Energie", R.drawable.ic_bolt, EnergyActivity::class.java),
         PROFILES("Komfort", R.drawable.ic_tune, ProfilesActivity::class.java),
         AUTOMATIONS("Automationen", R.drawable.ic_sparkle, AutomationsActivity::class.java),
@@ -77,128 +87,247 @@ class NovaHomeActivity : Activity() {
         super.onPause()
     }
 
+    /**
+     * Aufbau wie im Fahrzeug: oben Statusleiste, in der Mitte links das Auto mit Reichweite,
+     * rechts CarPlay und zwei Karten, unten das Dock mit Funktionen und Klimaregler.
+     */
     private fun buildPage(): LinearLayout {
         val landscape = NovaUi.isLandscape(this)
-        val pad = dp(NovaUi.SCREEN_PAD_DP)
+        val pad = dp(32)
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, dp(28), pad, dp(24))
-            addView(buildHeader())
-            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(buildCarPlay(landscape))
-            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(buildTiles(landscape))
+            setPadding(pad, dp(20), pad, dp(20))
+            addView(buildStatusBar())
+            val main = LinearLayout(context).apply {
+                orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                setPadding(0, dp(16), 0, dp(20))
+            }
+            if (landscape) {
+                main.addView(buildVehicle(), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f))
+                main.addView(buildCards(), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(28) })
+            } else {
+                main.addView(buildVehicle(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+                main.addView(buildCards(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(20) })
+            }
+            addView(main, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(buildDock(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)))
         }
     }
 
-    private fun buildHeader(): View = FrameLayout(this).apply {
-
-        val clockColumn = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        clockColumn.addView(TextClock(context).apply {
+    private fun buildStatusBar(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(TextClock(context).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
-            textSize = 112f
+            textSize = 24f
             setTextColor(NovaUi.INK)
-            typeface = NovaUi.THIN
+            typeface = NovaUi.MEDIUM
             fontFeatureSettings = "tnum"
             includeFontPadding = false
-            letterSpacing = -0.02f
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         })
-        dateView = NovaUi.text(context, "", 20f, NovaUi.GRAPHITE, face = NovaUi.LIGHT).apply { setPadding(dp(4), dp(4), 0, 0) }
-        clockColumn.addView(dateView)
-        addView(clockColumn, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.TOP))
-
-        val side = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.END
-        }
-        side.addView(NovaLogoView(context, 0.075f), LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = Gravity.END })
-        statusView = NovaUi.text(context, "", 18f, NovaUi.INK, face = NovaUi.LIGHT).apply {
+        dateView = NovaUi.text(context, "", 17f, NovaUi.GRAPHITE).apply { setPadding(dp(16), 0, 0, 0) }
+        addView(dateView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        outsideView = NovaUi.text(context, "", 17f, NovaUi.INK).apply {
             fontFeatureSettings = "tnum"
-            setPadding(0, dp(20), 0, 0)
-            gravity = Gravity.END
+            setPadding(0, 0, dp(16), 0)
         }
-        side.addView(statusView)
-        side.addView(NovaUi.status(context, "Simulator", NovaUi.AMBER).apply {
-            (this as LinearLayout).gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setPadding(0, dp(8), 0, dp(6))
-        })
-        addView(side, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP))
-    }
-
-    private fun buildCarPlay(landscape: Boolean): View {
-        val height = dp(if (landscape) 156 else 180)
-        return LinearLayout(this).apply {
+        addView(outsideView)
+        addView(NovaUi.pill(context, "Simulator", NovaUi.AMBER))
+        val battery = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = NovaUi.rounded(NovaUi.INK, dp(32))
-            setPadding(dp(36), 0, dp(32), 0)
-            contentDescription = "CarPlay starten"
-            NovaUi.pressable(this) { launchCarPlay() }
+            background = NovaUi.rounded(NovaUi.SURFACE_2, dp(18))
+            setPadding(dp(14), dp(7), dp(16), dp(7))
+            addView(NovaUi.icon(context, R.drawable.ic_battery, 20, NovaUi.LEAF))
+            batteryPill = NovaUi.text(context, "", 15f, NovaUi.INK).apply {
+                fontFeatureSettings = "tnum"
+                setPadding(dp(8), 0, 0, 0)
+            }
+            addView(batteryPill)
+        }
+        addView(battery, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(10)
+        })
+    }
 
-            addView(NovaUi.icon(context, R.drawable.ic_carplay, 44, Color.BLACK))
+    /** Linke Hälfte: Reichweite groß, Batteriebalken, das Fahrzeug, Parkstatus. */
+    private fun buildVehicle(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        contentDescription = "Energie"
+        NovaUi.pressable(this) { startActivity(Intent(context, EnergyActivity::class.java)) }
+
+        val range = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            rangeView = NovaUi.numeral(context, "", 84f)
+            addView(rangeView)
+            addView(NovaUi.text(context, "km", 26f, NovaUi.GRAPHITE, face = NovaUi.LIGHT).apply {
+                setPadding(dp(10), 0, 0, dp(14))
+            })
+        }
+        addView(range)
+        rangeDetail = NovaUi.text(context, "", 17f, NovaUi.GRAPHITE).apply { setPadding(0, dp(2), 0, 0) }
+        addView(rangeDetail)
+        batteryBar = CapsuleBar(context)
+        addView(batteryBar, LinearLayout.LayoutParams(dp(300), dp(6)).apply { topMargin = dp(16) })
+
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.car_side)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = null
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
+
+        parkState = NovaUi.text(context, "", 17f, NovaUi.GRAPHITE).apply { gravity = Gravity.CENTER }
+        addView(parkState, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** Rechte Hälfte: CarPlay als Hauptkarte, darunter Klima und Automationen. */
+    private fun buildCards(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(buildCarPlay(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val climate = smallCard(R.drawable.ic_thermometer, NovaUi.TILE_COMFORT, "Klima", ProfilesActivity::class.java)
+        climateCardValue = climate.second
+        climateCardDetail = climate.third
+        val automations = smallCard(R.drawable.ic_sparkle, NovaUi.TILE_AUTOMATION, "Automationen", AutomationsActivity::class.java)
+        automationCardValue = automations.second
+        automationCardDetail = automations.third
+        row.addView(climate.first, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(automations.first, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(16) })
+        addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)).apply { topMargin = dp(16) })
+    }
+
+    private fun buildCarPlay(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = NovaUi.rounded(NovaUi.SURFACE, dp(28))
+        setPadding(dp(32), dp(30), dp(30), dp(28))
+        contentDescription = "CarPlay starten"
+        NovaUi.pressable(this) { launchCarPlay() }
+
+        addView(NovaUi.tile(context, R.drawable.ic_carplay, 64, NovaUi.INK).apply {
+            ((getChildAt(0) as ImageView)).imageTintList = android.content.res.ColorStateList.valueOf(Color.BLACK)
+        })
+        addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+        val bottom = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
             val texts = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(24), 0, 0, 0)
-                addView(NovaUi.text(context, "CarPlay", 34f, Color.BLACK, face = NovaUi.MEDIUM))
-                addView(NovaUi.text(context, "iPhone verbinden und loslegen", 17f, Color.parseColor("#55555B")).apply {
-                    setPadding(0, dp(6), 0, 0)
-                })
+                addView(NovaUi.text(context, "CarPlay", 34f, NovaUi.INK, face = NovaUi.MEDIUM))
+                addView(NovaUi.text(context, "iPhone verbinden und loslegen", 17f, NovaUi.GRAPHITE).apply { setPadding(0, dp(6), 0, 0) })
             }
             addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(FrameLayout(context).apply {
-                background = NovaUi.circle(Color.BLACK)
-                addView(NovaUi.icon(context, R.drawable.ic_play, 26, NovaUi.INK), FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
-            }, LinearLayout.LayoutParams(dp(68), dp(68)))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
+                background = NovaUi.circle(NovaUi.ACCENT)
+                addView(NovaUi.icon(context, R.drawable.ic_play, 26, Color.WHITE), FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(dp(64), dp(64)))
         }
+        addView(bottom)
     }
 
-    private fun buildTiles(landscape: Boolean): View {
-        val tiles = Tile.entries
-        val columns = if (landscape) tiles.size else 3
-        val cell = (resources.displayMetrics.widthPixels - 2 * dp(NovaUi.SCREEN_PAD_DP)) / columns
-        val grid = GridLayout(this).apply { columnCount = columns }
-        for (tile in tiles) {
-            val value = NovaUi.text(this, "", 15f, NovaUi.GRAPHITE).apply {
-                gravity = Gravity.CENTER
-                fontFeatureSettings = "tnum"
-                setPadding(0, dp(4), 0, 0)
+    /** Kleine Karte: Kachel, Titel, großer Wert, Detail. Liefert Karte, Wert- und Detailtext. */
+    private fun smallCard(icon: Int, color: Int, title: String, target: Class<out Activity>): Triple<View, TextView, TextView> {
+        val value = NovaUi.text(this, "", 28f, NovaUi.INK, face = NovaUi.LIGHT).apply { fontFeatureSettings = "tnum" }
+        val detail = NovaUi.text(this, "", 15f, NovaUi.GRAPHITE).apply { setPadding(0, dp(2), 0, 0) }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = NovaUi.rounded(NovaUi.SURFACE, dp(24))
+            setPadding(dp(22), dp(20), dp(22), dp(18))
+            contentDescription = title
+            val head = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(NovaUi.tile(context, icon, 32, color))
+                addView(NovaUi.text(context, title, 16f, NovaUi.GRAPHITE, bold = true).apply { setPadding(dp(12), 0, 0, 0) })
             }
-            tileValues[tile] = value
-            val box = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(12), 0, dp(12))
-                contentDescription = tile.title
-                addView(NovaUi.ringIcon(context, tile.icon, 72))
-                addView(NovaUi.text(context, tile.title, 17f, NovaUi.INK).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(14), 0, 0)
-                })
-                addView(value)
-                NovaUi.pressable(this) { startActivity(Intent(context, tile.target)) }
-            }
-            grid.addView(box, GridLayout.LayoutParams().apply { width = cell })
+            addView(head)
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(value)
+            addView(detail)
+            NovaUi.pressable(this) { startActivity(Intent(context, target)) }
         }
-        return grid
+        return Triple(card, value, detail)
+    }
+
+    /** Dock: drei Funktionen, Klimaregler in der Mitte, drei Funktionen. */
+    private fun buildDock(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = NovaUi.rounded(NovaUi.SURFACE, dp(28))
+        setPadding(dp(12), 0, dp(12), 0)
+        val features = Feature.entries
+        features.take(3).forEach { addView(dockButton(it), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)) }
+        // Klimaregler behält seine Breite; die Funktionen teilen sich den Rest.
+        addView(climateControl(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            marginStart = dp(12)
+            marginEnd = dp(12)
+        })
+        features.drop(3).forEach { addView(dockButton(it), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)) }
+    }
+
+    private fun dockButton(feature: Feature): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        contentDescription = feature.title
+        addView(NovaUi.icon(context, feature.icon, 28))
+        // Im Hochformat reicht die Breite nicht für Beschriftungen; das Symbol trägt allein.
+        if (NovaUi.isLandscape(context)) {
+            addView(NovaUi.text(context, feature.title, 13f, NovaUi.GRAPHITE).apply { setPadding(0, dp(6), 0, 0) })
+        }
+        NovaUi.pressable(this) { startActivity(Intent(context, feature.target)) }
+    }
+
+    /** Wunschtemperatur wie im Fahrzeug: Pfeile links und rechts, Wert in der Mitte. */
+    private fun climateControl(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        fun arrow(right: Boolean, label: String) = FrameLayout(context).apply {
+            addView(NovaUi.icon(context, R.drawable.ic_chevron_left, 28).apply { if (right) rotation = 180f },
+                FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+            contentDescription = label
+            NovaUi.pressable(this) { changeTemperature(if (right) 0.5 else -0.5) }
+        }
+        val arrowSize = dp(if (NovaUi.isLandscape(context)) 64 else 44)
+        addView(arrow(false, "Kälter"), LinearLayout.LayoutParams(arrowSize, dp(64)))
+        dockTemp = NovaUi.text(context, "", 30f, NovaUi.INK, face = NovaUi.LIGHT).apply {
+            fontFeatureSettings = "tnum"
+            gravity = Gravity.CENTER
+            minWidth = dp(if (NovaUi.isLandscape(context)) 120 else 92)
+        }
+        addView(dockTemp)
+        addView(arrow(true, "Wärmer"), LinearLayout.LayoutParams(arrowSize, dp(64)))
+    }
+
+    private fun changeTemperature(delta: Double) {
+        NovaRuntime.get(this).adjustClimate(delta)
+        refresh()
     }
 
     private fun refresh() {
         val runtime = NovaRuntime.get(this)
         val e = runtime.energy()
-        val outside = runtime.outsideTemp()
-        statusView.text = buildString {
-            if (outside != null) append(NovaUi.format(outside, "°C")).append("     ")
-            append(NovaUi.format(e.totalRangeKm, "km"))
-        }
-        tileValues[Tile.ENERGY]?.text = NovaUi.format(e.socPercent, "%")
-        tileValues[Tile.PROFILES]?.text = "${runtime.profiles.all.size} Profile"
-        tileValues[Tile.AUTOMATIONS]?.text = "${runtime.automations.size} Abläufe"
-        tileValues[Tile.PET]?.text = if (runtime.pet.isRunning) "aktiv" else "aus"
-        tileValues[Tile.APPS]?.text = "alle Apps"
-        tileValues[Tile.SYSTEM]?.text = BuildInfo.versionName(this)
+        rangeView.text = e.totalRangeKm?.toInt()?.toString() ?: "–"
+        rangeDetail.text = "Elektrisch ${NovaUi.format(e.electricRangeKm, "km")}, mit Kraftstoff ${NovaUi.format(e.fuelRangeKm, "km")}"
+        batteryBar.fraction = ((e.socPercent ?: 0.0) / 100.0).toFloat()
+        batteryPill.text = NovaUi.format(e.socPercent, "%")
+        outsideView.text = runtime.outsideTemp()?.let { NovaUi.format(it, "°C") } ?: ""
+        parkState.text = if (e.charging) "Geparkt, lädt" else "Geparkt"
+
+        val target = runtime.climateTarget()
+        val temp = target?.let { String.format(Locale.GERMANY, "%.1f°", it) } ?: "–"
+        dockTemp.text = temp
+        climateCardValue.text = temp
+        climateCardDetail.text = if (runtime.actuatorState("climate.power") == app.nova.automation.SignalValue.Bool(true)) "Klima an" else "Klima aus"
+
+        val enabled = runtime.automations.count { runtime.isEnabled(it) }
+        automationCardValue.text = "$enabled von ${runtime.automations.size}"
+        val last = runtime.executions.entries.firstOrNull()
+        automationCardDetail.text = if (last == null) "eingeschaltet" else
+            "zuletzt " + (runtime.automations.firstOrNull { it.id == last.automationId }?.name ?: last.automationId)
     }
 
     /**
@@ -223,7 +352,7 @@ class NovaHomeActivity : Activity() {
         overlay.addView(word)
         root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
-        val parts = (0 until page.childCount).map { page.getChildAt(it) }.filter { it.layoutParams.height != 0 }
+        val parts = (0 until page.childCount).map { page.getChildAt(it) }
         parts.forEach { it.alpha = 0f; it.translationY = dp(28).toFloat() }
 
         val reveal = Runnable {

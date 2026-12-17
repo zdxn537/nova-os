@@ -64,13 +64,12 @@ class EnergyActivity : Activity() {
         content.addView(details, NovaUi.block(this, NovaUi.SECTION_GAP_DP))
 
         val hints = runtime.energyHints()
-        val hintSection = NovaUi.section(this)
+        details.addView(NovaUi.hairline(this))
         if (hints.isEmpty()) {
-            hintSection.addView(NovaUi.row(this, R.drawable.ic_check, "Alles im grünen Bereich", ""))
+            details.addView(NovaUi.row(this, R.drawable.ic_check, "Alles im grünen Bereich", ""))
         } else {
-            hints.forEach { hintSection.addView(NovaUi.row(this, R.drawable.ic_warning, NovaLabels.hint(it), "", NovaUi.AMBER)) }
+            hints.forEach { details.addView(NovaUi.row(this, R.drawable.ic_warning, NovaLabels.hint(it), "", NovaUi.AMBER)) }
         }
-        content.addView(hintSection, NovaUi.block(this, NovaUi.GAP_DP))
         content.addView(trend(runtime), NovaUi.block(this, NovaUi.SECTION_GAP_DP))
     }
 
@@ -102,7 +101,7 @@ class EnergyActivity : Activity() {
             setPadding(0, NovaUi.dp(context, 8), 0, NovaUi.dp(context, 8))
             addView(legend(NovaUi.POLAR, "Batterie"))
             addView(legend(NovaUi.GRAPHITE, "Tank"), spaced())
-            addView(legend(NovaUi.LEAF, "Laden"), spaced())
+            addView(legend(NovaUi.ACCENT, "Laden"), spaced())
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             addView(NovaUi.text(context, "vor 24 h bis jetzt", 15f, NovaUi.GRAPHITE))
         }
@@ -134,7 +133,7 @@ class EnergyActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
         val frame = FrameLayout(this)
-        val ring = RingView(this, 5f, NovaUi.SMOKE, color)
+        val ring = RingView(this, 12f, android.graphics.Color.argb(56, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color)), color)
         frame.addView(ring, FrameLayout.LayoutParams(size, size))
         val center = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

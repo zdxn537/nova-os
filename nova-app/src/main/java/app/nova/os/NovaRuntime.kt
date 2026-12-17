@@ -197,6 +197,21 @@ class NovaRuntime(
         }
     }
 
+    /** Wunschtemperatur Fahrer in °C, null wenn unbekannt. */
+    fun climateTarget(): Double? = (actuatorState(CLIMATE_TARGET) as? SignalValue.Num)?.value
+
+    /**
+     * Wunschtemperatur um [delta] ändern, begrenzt auf den Bereich aus dem Fahrzeugprofil.
+     * Läuft wie jeder Schreibzugriff durch die Profilprüfung. Liefert die neue Temperatur.
+     */
+    fun adjustClimate(delta: Double): Double? {
+        val current = climateTarget() ?: return null
+        val range = vehicleProfile.write(CLIMATE_TARGET)?.range
+        val next = (current + delta).let { if (range != null) it.coerceIn(range.start, range.endInclusive) else it }
+        val result = sink.apply(ActionStep.Vehicle(CLIMATE_TARGET, SignalValue.Num(next)))
+        return if (result == ActionResult.Applied) next else current
+    }
+
     /** Komfortprofil sofort anwenden (inklusive eingebetteter Profile). */
     fun activate(profile: Profile): List<StepOutcome> =
         applyAll(ProfileResolver.resolveProfile(profile.id, profiles).steps)
@@ -289,6 +304,7 @@ class NovaRuntime(
 
     companion object {
         const val PROFILE_ASSET = "seal-u-dmi-dilink3.json"
+        private const val CLIMATE_TARGET = "climate.target.driver"
         private const val ENABLED_FILE = "automations.txt"
         private const val HISTORY_FILE = "history.json"
         private const val ENERGY_FILE = "energy.csv"

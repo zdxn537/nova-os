@@ -49,7 +49,7 @@ class PetModeActivity : Activity() {
         }
         val size = NovaUi.dp(this, 220)
         val gauge = FrameLayout(this)
-        ring = RingView(this, 6f, NovaUi.SMOKE, NovaUi.GRAPHITE)
+        ring = RingView(this, 14f, NovaUi.SURFACE_2, NovaUi.GRAPHITE)
         gauge.addView(ring, FrameLayout.LayoutParams(size, size))
         paw = NovaUi.icon(this, R.drawable.ic_paw, 64, NovaUi.GRAPHITE)
         gauge.addView(paw, FrameLayout.LayoutParams(NovaUi.dp(this, 64), NovaUi.dp(this, 64), Gravity.CENTER))

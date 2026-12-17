@@ -82,9 +82,47 @@ class RingView(
     }
 }
 
+/** Füllstand als Kapsel (Batteriebalken). Füllt sich einmal, danach ruht er. */
+class CapsuleBar(context: Context, trackColor: Int = NovaUi.SURFACE_2, color: Int = NovaUi.LEAF) : View(context) {
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = trackColor }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    private val rect = RectF()
+    private var shown = 0f
+    private var target = 0f
+
+    var fraction: Float
+        get() = target
+        set(value) {
+            val next = value.coerceIn(0f, 1f)
+            if (next == target && shown == target) return
+            target = next
+            if (!NovaMotion.enabled(context)) {
+                shown = target
+                invalidate()
+                return
+            }
+            ValueAnimator.ofFloat(shown, target).apply {
+                duration = 700
+                interpolator = NovaMotion.EASE_OUT
+                addUpdateListener { shown = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+
+    override fun onDraw(canvas: Canvas) {
+        val r = height / 2f
+        rect.set(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawRoundRect(rect, r, r, track)
+        if (shown > 0f) {
+            rect.set(0f, 0f, maxOf(height.toFloat(), width * shown), height.toFloat())
+            canvas.drawRoundRect(rect, r, r, fill)
+        }
+    }
+}
+
 /**
  * Verlaufskurve für Prozentwerte (0–100) über ein Zeitfenster, z. B. Batterie und Tank der
- * letzten 24 Stunden. Haarlinien bei 0, 50 und 100 %, Ladezeiten als grüner Strich am Boden.
+ * letzten 24 Stunden. Haarlinien bei 0, 50 und 100 %, Ladezeiten als blauer Strich am Boden.
  * Die Kurve wird einmal von links aufgedeckt und ruht danach; Pfade entstehen nur bei
  * Größenänderung, nicht pro Bild.
  */
@@ -106,7 +144,7 @@ class TrendView(context: Context) : View(context) {
         strokeWidth = density
     }
     private val chargePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = NovaUi.LEAF
+        color = NovaUi.ACCENT
         strokeWidth = 3 * density
         strokeCap = Paint.Cap.ROUND
     }

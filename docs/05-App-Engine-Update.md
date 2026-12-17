@@ -24,21 +24,24 @@ Stand 2026-12-17. Baut auf Phase 2a auf. Alles hier läuft ohne Fahrzeug.
 - `ConsistencyTest` hält alle Vorlagen und Profile stimmig. Er fand zwei fehlende Profile
   (`persoenlich`, `park`), auf die Automationen verwiesen; beide sind ergänzt.
 
-## Gestaltung (Stand 2026-12-17)
-- Leitidee ist das Ø: Symbole sitzen in dünnen Ringen, Messwerte erscheinen als
-  Ringanzeigen (Batterie, Tank, Dog Mode). Reines Schwarz, Ink `#F2F2F4`, Graphit `#8C8C93`,
-  Rauch `#26262A`; Polar `#A8D8FF` nur für Batterie, Amber/Koralle nur für Warnungen.
-- Roboto aus dem System (keine Schriftdatei): Thin für große Zahlen mit festen
-  Ziffernbreiten, Light für Titel, Regular für Text. Keine Großbuchstaben-Labels.
-- 28 eigene Liniensymbole als Vector Drawables (`res/drawable/ic_*.xml`, 24er Raster,
-  Strich 1.7), Farbe per Tint. Kontaktbogen: `docs/screenshots/nova/08-icons.png`.
-- Bewegung: ein Intro beim Kaltstart (Ø-Ring zeichnet sich, Strich schneidet durch,
-  Schriftzug, Startbildschirm hebt sich gestaffelt), sonst nur Antwort auf Eingaben:
-  Bildschirmwechsel (Alpha + Scale), Ringe füllen sich beim Öffnen, Druck-Feedback,
-  eingeblendete Ergebnisse. Alles einmalig, nur Alpha/Scale/Translation mit
-  Hardware-Layer, keine Dauerschleifen. Ist die Animationsskalierung 0, entfällt alles.
-- Das Intro startet mit dem ersten gezeichneten Bild, nicht in `onCreate`, damit es beim
-  Kaltstart auf dem SD665 nicht teilweise unsichtbar abläuft. Tippen überspringt es.
+## Gestaltung „Tesla × Apple“ (Stand 2026-12-17)
+- Reines Schwarz, darauf abgerundete Karten (`#1C1C1E`, Radius 22 dp) und erhöhte Flächen
+  (`#2C2C2E`) für Knöpfe und Kacheln. Text `#F5F5F7`, Nebentext `#8E8E93`, Trennlinien
+  `#38383A`. Farbe nur mit Bedeutung: Tesla-Blau `#3E6AE1` für die Hauptaktion, Grün
+  `#30D158` für Batterie und „an“, Gelb und Rot für Hinweise.
+- Roboto aus dem System: Titel in Medium (34 sp), große Zahlen in Light mit festen
+  Ziffernbreiten, Text in Regular. Keine Großbuchstaben-Labels.
+- Symbole in abgerundeten Kacheln, in Listen farbig wie die iOS-Einstellungen
+  (`NovaUi.tileColor`). 28 eigene Liniensymbole als Vector Drawables.
+- Startbildschirm wie im Fahrzeug: Statusleiste (Uhr, Datum, Außentemperatur, Simulator,
+  Batterie), links Reichweite mit Batteriebalken und eine eigene SUV-Seitenansicht
+  (`res/drawable/car_side.xml`, ohne Marke), rechts CarPlay als Hauptkarte sowie Klima und
+  Automationen, unten ein Dock mit sechs Funktionen und dem Klimaregler (0,5 °C-Schritte,
+  begrenzt auf den Bereich aus dem Fahrzeugprofil, über `ValidatingSink`).
+- Unterseiten: zentrierte Spalte (max. 1040 dp), Inhalte als Karten, Schalter wie in iOS.
+- Bewegung: Intro beim Kaltstart (Ø zeichnet sich), sonst nur Antwort auf Eingaben:
+  Bildschirmwechsel, Ringe und Batteriebalken füllen sich einmal, Druck-Feedback. Keine
+  Dauerschleifen; bei Animationsskalierung 0 entfällt alles.
 
 ## Bildschirme
 Startbildschirm (Uhr, Außentemperatur und Reichweite, CarPlay, sechs NØVA-Funktionen),

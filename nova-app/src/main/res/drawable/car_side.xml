@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NØVA: schlichte Seitenansicht eines Mittelklasse-SUV, ohne Marke. Eigene Zeichnung. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="600dp"
+    android:height="230dp"
+    android:viewportWidth="600"
+    android:viewportHeight="230">
+
+    <!-- Schatten am Boden -->
+    <path
+        android:fillColor="#16161A"
+        android:pathData="M60,206 C60,198 160,194 300,194 C440,194 548,198 548,206 C548,214 440,218 300,218 C160,218 60,214 60,206 Z" />
+
+    <!-- Karosserie -->
+    <path
+        android:fillColor="#E3E3E8"
+        android:pathData="M40,172 C33,160 30,140 34,120 C37,106 44,97 57,91 L120,60 C132,54 144,52 162,52 L320,50 C340,50 354,54 368,62 L430,97 C474,101 522,108 549,118 C561,123 567,133 567,147 L567,162 C567,168 563,172 557,172 L518,172 A48,48 0,0,0 422,172 L183,172 A48,48 0,0,0 87,172 Z" />
+
+    <!-- Unterer Schweller, dunkel abgesetzt -->
+    <path
+        android:fillColor="#3A3A3E"
+        android:pathData="M183,172 L422,172 L420,162 L185,162 Z" />
+
+    <!-- Fensterband -->
+    <path
+        android:fillColor="#141417"
+        android:pathData="M74,96 L126,67 C134,63 145,61 160,61 L318,59 C334,59 345,63 357,71 L408,100 L96,100 C84,100 76,99 74,96 Z" />
+
+    <!-- B- und C-Säule -->
+    <path
+        android:fillColor="#E3E3E8"
+        android:pathData="M244,59 L254,59 L252,100 L242,100 Z" />
+    <path
+        android:fillColor="#E3E3E8"
+        android:pathData="M120,70 L128,66 L112,100 L104,100 Z" />
+
+    <!-- Schulterlinie und Türfugen -->
+    <path
+        android:strokeColor="#C4C4CA"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M58,118 C200,114 420,116 548,124" />
+    <path
+        android:strokeColor="#C4C4CA"
+        android:strokeWidth="1.4"
+        android:pathData="M248,102 L246,160 M366,102 C370,120 372,140 370,160" />
+
+    <!-- Türgriffe -->
+    <path
+        android:fillColor="#B9B9C0"
+        android:pathData="M212,126 L232,126 C234,126 234,130 232,130 L212,130 C210,130 210,126 212,126 Z M330,126 L350,126 C352,126 352,130 350,130 L330,130 C328,130 328,126 330,126 Z" />
+
+    <!-- Spiegel -->
+    <path
+        android:fillColor="#141417"
+        android:pathData="M396,92 L414,90 C418,90 420,94 418,98 L404,102 Z" />
+
+    <!-- Licht vorn (Band) und hinten -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M532,122 L560,131" />
+    <path
+        android:strokeColor="#FF453A"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M39,114 L47,103" />
+
+    <!-- Räder -->
+    <path
+        android:fillColor="#0B0B0D"
+        android:pathData="M135,172 m-42,0 a42,42 0,1,0 84,0 a42,42 0,1,0 -84,0 Z M470,172 m-42,0 a42,42 0,1,0 84,0 a42,42 0,1,0 -84,0 Z" />
+    <path
+        android:fillColor="#48484D"
+        android:pathData="M135,172 m-27,0 a27,27 0,1,0 54,0 a27,27 0,1,0 -54,0 Z M470,172 m-27,0 a27,27 0,1,0 54,0 a27,27 0,1,0 -54,0 Z" />
+    <path
+        android:strokeColor="#2A2A2E"
+        android:strokeWidth="3"
+        android:pathData="M135,147 L135,197 M110,172 L160,172 M117,154 L153,190 M153,154 L117,190 M470,147 L470,197 M445,172 L495,172 M452,154 L488,190 M488,154 L452,190" />
+    <path
+        android:fillColor="#1C1C1E"
+        android:pathData="M135,172 m-8,0 a8,8 0,1,0 16,0 a8,8 0,1,0 -16,0 Z M470,172 m-8,0 a8,8 0,1,0 16,0 a8,8 0,1,0 -16,0 Z" />
+</vector>

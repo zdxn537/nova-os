@@ -91,6 +91,17 @@ class NovaRuntimeTest {
     }
 
     @Test
+    fun climateControlStepsAndStaysInsideTheProfileRange() {
+        val rt = runtime()
+        assertEquals(20.5, rt.adjustClimate(0.5)!!, 0.0)
+        assertEquals(SignalValue.Num(20.5), rt.actuatorState("climate.target.driver"))
+        repeat(40) { rt.adjustClimate(0.5) }
+        assertEquals(28.0, rt.climateTarget()!!, 0.0)
+        repeat(60) { rt.adjustClimate(-0.5) }
+        assertEquals(16.0, rt.climateTarget()!!, 0.0)
+    }
+
+    @Test
     fun nothingRunsUntilTheDriverSwitchesItOn() {
         val rt = runtime()
         assertTrue(rt.automations.none { rt.isEnabled(it) })
