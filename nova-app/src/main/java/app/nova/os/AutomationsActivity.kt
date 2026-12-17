@@ -13,11 +13,25 @@ class AutomationsActivity : Activity() {
 
     private lateinit var runtime: NovaRuntime
     private lateinit var history: LinearLayout
+    private lateinit var content: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val content = NovaUi.screen(this, "Automationen")
+        content = NovaUi.screen(this, "Automationen")
         runtime = NovaRuntime.get(this)
+    }
+
+    /** Bei jeder Rückkehr neu aufbauen: der Editor kann Automationen angelegt oder gelöscht haben. */
+    override fun onResume() {
+        super.onResume()
+        content.removeAllViews()
+        render()
+    }
+
+    private fun render() {
+        content.addView(NovaUi.button(this, "Neue Automation", filled = true, iconRes = R.drawable.ic_plus) {
+            AutomationEditorActivity.open(this)
+        }, NovaUi.buttonParams(this).apply { topMargin = 0; bottomMargin = NovaUi.dp(this@AutomationsActivity, 20) })
 
         val drive = NovaList.item(
             context = this,
@@ -48,6 +62,21 @@ class AutomationsActivity : Activity() {
                 description = "${automation.name} einschalten",
                 deniedText = "Erst einschaltbar, wenn das Fahrzeug jede Funktion bestätigt hat.",
             ) { on -> runtime.setEnabled(automation, on) }
+            if (runtime.isUserAutomation(automation)) {
+                return@map NovaList.item(
+                    context = this,
+                    iconRes = R.drawable.ic_sparkle,
+                    title = automation.name,
+                    subtitle = "Eigene, $subtitle",
+                    status = NovaLabels.readiness(report.readyToEnable, report.runnableAfterUnlock),
+                    actionLabel = "Bearbeiten",
+                    actionIcon = R.drawable.ic_edit,
+                    toggle = toggle,
+                ) {
+                    AutomationEditorActivity.open(this, automation.id)
+                    ""
+                }
+            }
             NovaList.item(
                 context = this,
                 iconRes = NovaLabels.automationIcon(automation.id),

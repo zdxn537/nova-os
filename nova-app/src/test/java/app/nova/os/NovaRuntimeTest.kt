@@ -102,6 +102,32 @@ class NovaRuntimeTest {
     }
 
     @Test
+    fun ownAutomationsAreCheckedSavedSwitchableAndDeletable() {
+        val store = NovaStore.Memory()
+        val rt = runtime(store)
+        val draft = app.nova.automation.Automation(
+            id = rt.newAutomationId("Morgens warm"),
+            name = "Morgens warm",
+            triggers = listOf(app.nova.automation.Trigger.OnEvent("vehicle.power", "ON")),
+            actions = listOf(app.nova.automation.ActionStep.Vehicle("climate.target.driver", SignalValue.Num(35.0))),
+        )
+        assertEquals(listOf(app.nova.automation.UserAutomations.Problem.INVALID_VALUE), rt.saveAutomation(draft))
+        val ok = draft.copy(actions = listOf(app.nova.automation.ActionStep.Vehicle("climate.target.driver", SignalValue.Num(22.5))))
+        assertTrue(rt.saveAutomation(ok).isEmpty())
+        assertFalse(rt.isEnabled(ok))
+        rt.enable(ok.id)
+        assertTrue(rt.simulatePowerOn().contains(ok.id))
+
+        val again = runtime(store)
+        assertEquals(listOf("Morgens warm"), again.userAutomations.map { it.name })
+        assertTrue(again.isEnabled(again.automations.first { it.id == ok.id }))
+        again.deleteAutomation(ok.id)
+        assertTrue(runtime(store).userAutomations.isEmpty())
+        again.deleteAutomation("winterstart") // Vorlagen bleiben
+        assertTrue(again.automations.any { it.id == "winterstart" })
+    }
+
+    @Test
     fun nothingRunsUntilTheDriverSwitchesItOn() {
         val rt = runtime()
         assertTrue(rt.automations.none { rt.isEnabled(it) })

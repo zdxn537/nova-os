@@ -44,6 +44,10 @@
         <activity android:name=".EnergyActivity" android:exported="false" />
         <activity android:name=".ProfilesActivity" android:exported="false" />
         <activity android:name=".AutomationsActivity" android:exported="false" />
+        <activity
+            android:name=".AutomationEditorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PetModeActivity" android:exported="false" />
         <activity android:name=".SystemActivity" android:exported="false" />
         <activity android:name=".AppsActivity" android:exported="false" />

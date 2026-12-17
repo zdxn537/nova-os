@@ -16,6 +16,7 @@ import app.nova.automation.SignalKey
 import app.nova.automation.Signals
 import app.nova.automation.SignalValue
 import app.nova.automation.Trigger
+import app.nova.automation.UserAutomations
 import app.nova.automation.VehicleProfile
 import app.nova.automation.VehicleProfileCodec
 import app.nova.bridge.ActionResult
@@ -52,7 +53,14 @@ class NovaRuntime(
     val backend = Backend.SIMULATOR
     val vehicleProfile: VehicleProfile = VehicleProfileCodec.parse(profileJson)
     val vehicle = SimulatedVehicle()
-    val automations: List<Automation> = AutomationTemplates.load()
+    val templates: List<Automation> = AutomationTemplates.load()
+
+    /** Eigene Automationen des Fahrers. Definitionen gelten für Simulator und Fahrzeug gleich. */
+    var userAutomations: List<Automation> = UserAutomations.decode(store.read(USER_AUTOMATIONS_FILE))
+        private set
+
+    /** Vorlagen und eigene Automationen. */
+    val automations: List<Automation> get() = templates + userAutomations
     val profiles = ProfileTemplates.registry()
     val pet = PetModeController()
 
@@ -116,6 +124,36 @@ class NovaRuntime(
     val energyFileName: String get() = file(ENERGY_FILE)
 
     fun isEnabled(automation: Automation): Boolean = automation.id in enabledIds
+
+    fun isUserAutomation(automation: Automation): Boolean = UserAutomations.isUser(automation)
+
+    fun newAutomationId(name: String): String = UserAutomations.newId(name, automations.map { it.id })
+
+    fun automationProblems(automation: Automation): List<UserAutomations.Problem> =
+        UserAutomations.problems(automation, vehicleProfile, profiles, automations)
+
+    /**
+     * Sichert eine eigene Automation, wenn sie geprüft in Ordnung ist. Liefert die Gründe,
+     * warum nicht; leer heißt gesichert. Eine neue Automation ist aus, bis der Fahrer sie
+     * einschaltet.
+     */
+    fun saveAutomation(automation: Automation): List<UserAutomations.Problem> {
+        require(UserAutomations.isUser(automation)) { "nur eigene Automationen" }
+        val problems = automationProblems(automation)
+        if (problems.isNotEmpty()) return problems
+        userAutomations = UserAutomations.upsert(userAutomations, automation)
+        store.write(USER_AUTOMATIONS_FILE, UserAutomations.encode(userAutomations))
+        orchestrator = buildOrchestrator()
+        return emptyList()
+    }
+
+    fun deleteAutomation(id: String) {
+        if (!id.startsWith(UserAutomations.ID_PREFIX)) return
+        userAutomations = userAutomations.filter { it.id != id }
+        store.write(USER_AUTOMATIONS_FILE, UserAutomations.encode(userAutomations))
+        if (enabledIds.remove(id)) store.write(file(ENABLED_FILE), enabledIds.sorted().joinToString("\n"))
+        orchestrator = buildOrchestrator()
+    }
 
     /**
      * Darf die Automation eingeschaltet werden? Im Fahrzeug nur, wenn jede Funktion bestätigt
@@ -306,6 +344,7 @@ class NovaRuntime(
         const val PROFILE_ASSET = "seal-u-dmi-dilink3.json"
         private const val CLIMATE_TARGET = "climate.target.driver"
         private const val ENABLED_FILE = "automations.txt"
+        private const val USER_AUTOMATIONS_FILE = "user-automations.json"
         private const val HISTORY_FILE = "history.json"
         private const val ENERGY_FILE = "energy.csv"
 

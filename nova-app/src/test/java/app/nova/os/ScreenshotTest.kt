@@ -102,6 +102,33 @@ class ScreenshotTest {
     }
 
     @Test
+    fun automationEditor() {
+        val runtime = NovaRuntime.get(RuntimeEnvironment.getApplication())
+        val automation = app.nova.automation.Automation(
+            id = "eigen-morgens-warm",
+            name = "Morgens warm",
+            triggers = listOf(app.nova.automation.Trigger.OnEvent("vehicle.power", "ON")),
+            conditions = app.nova.automation.Condition.Compare(
+                app.nova.automation.SignalKey("temp.outside"), app.nova.automation.Op.LE, app.nova.automation.SignalValue.Num(5.0),
+            ),
+            actions = listOf(
+                app.nova.automation.ActionStep.Vehicle("climate.target.driver", app.nova.automation.SignalValue.Num(22.5)),
+                app.nova.automation.ActionStep.Vehicle("seat.heat.driver", app.nova.automation.SignalValue.Num(3.0)),
+                app.nova.automation.ActionStep.Wait(10 * 60_000),
+                app.nova.automation.ActionStep.ActivateProfile("winter-komfort"),
+            ),
+        )
+        assertTrue(runtime.saveAutomation(automation).isEmpty())
+        val intent = android.content.Intent(RuntimeEnvironment.getApplication(), AutomationEditorActivity::class.java)
+            .putExtra(AutomationEditorActivity.EXTRA_ID, automation.id)
+        val controller = Robolectric.buildActivity(AutomationEditorActivity::class.java, intent).setup()
+        advanceTo(1500)
+        click(controller.get(), "Testen")
+        render(controller.get(), "09-automation-editor")
+        controller.pause().stop().destroy()
+    }
+
+    @Test
     fun dogMode() = capture(PetModeActivity::class.java, "05-dog-mode") { activity ->
         click(activity, "Dog Mode starten")
     }

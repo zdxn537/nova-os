@@ -68,8 +68,11 @@ object NovaList {
             setPadding(NovaUi.dp(context, 72), NovaUi.dp(context, 14), 0, 0)
         }
         line.addView(NovaUi.button(context, actionLabel, iconRes = actionIcon) {
-            result.text = onAction()
-            reveal(result)
+            val text = onAction()
+            if (text.isNotEmpty()) {
+                result.text = text
+                reveal(result)
+            }
         })
         if (toggle != null) {
             line.addView(switch(context, toggle, result), LinearLayout.LayoutParams(
