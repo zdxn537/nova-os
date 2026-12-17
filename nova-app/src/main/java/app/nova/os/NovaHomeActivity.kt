@@ -152,13 +152,27 @@ class NovaHomeActivity : Activity() {
         })
     }
 
-    /** Linke Hälfte: Reichweite groß, Batteriebalken, das Fahrzeug, Parkstatus. */
-    private fun buildVehicle(): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_VERTICAL
+    /**
+     * Linke Hälfte: das eigene Fahrzeug wie im Showroom, so groß wie möglich; Reichweite,
+     * Batteriebalken und Parkstatus liegen oben links darüber.
+     */
+    private fun buildVehicle(): View = FrameLayout(this).apply {
         contentDescription = "Energie"
         NovaUi.pressable(this) { startActivity(Intent(context, EnergyActivity::class.java)) }
 
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.car_photo)
+            scaleType = ImageView.ScaleType.FIT_END
+            contentDescription = null
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            topMargin = dp(112) // unter der Reichweite, damit nichts das Dach überdeckt
+        })
+
+        // Reichweite groß, daneben Aufteilung, Batteriebalken und Parkstatus.
+        val info = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+        }
         val range = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.BOTTOM
@@ -168,21 +182,19 @@ class NovaHomeActivity : Activity() {
                 setPadding(dp(10), 0, 0, dp(14))
             })
         }
-        addView(range)
-        rangeDetail = NovaUi.text(context, "", 17f, NovaUi.GRAPHITE).apply { setPadding(0, dp(2), 0, 0) }
-        addView(rangeDetail)
+        info.addView(range)
+        val side = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(28), 0, 0, dp(18))
+        }
+        rangeDetail = NovaUi.text(context, "", 16f, NovaUi.GRAPHITE)
+        side.addView(rangeDetail)
         batteryBar = CapsuleBar(context)
-        addView(batteryBar, LinearLayout.LayoutParams(dp(300), dp(6)).apply { topMargin = dp(16) })
-
-        addView(ImageView(context).apply {
-            setImageResource(R.drawable.car_photo)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = null
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
-
-        parkState = NovaUi.text(context, "", 17f, NovaUi.GRAPHITE).apply { gravity = Gravity.CENTER }
-        addView(parkState, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        side.addView(batteryBar, LinearLayout.LayoutParams(dp(220), dp(6)).apply { topMargin = dp(12) })
+        parkState = NovaUi.text(context, "", 15f, NovaUi.GRAPHITE).apply { setPadding(0, dp(10), 0, 0) }
+        side.addView(parkState)
+        info.addView(side)
+        addView(info, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
     }
 
     /** Rechte Hälfte: CarPlay als Hauptkarte, darunter Klima und Automationen. */
@@ -311,7 +323,7 @@ class NovaHomeActivity : Activity() {
         val runtime = NovaRuntime.get(this)
         val e = runtime.energy()
         rangeView.text = e.totalRangeKm?.toInt()?.toString() ?: "–"
-        rangeDetail.text = "Elektrisch ${NovaUi.format(e.electricRangeKm, "km")}, mit Kraftstoff ${NovaUi.format(e.fuelRangeKm, "km")}"
+        rangeDetail.text = "${NovaUi.format(e.electricRangeKm, "km")} elektrisch, ${NovaUi.format(e.fuelRangeKm, "km")} Kraftstoff"
         batteryBar.fraction = ((e.socPercent ?: 0.0) / 100.0).toFloat()
         batteryPill.text = NovaUi.format(e.socPercent, "%")
         outsideView.text = runtime.outsideTemp()?.let { NovaUi.format(it, "°C") } ?: ""
