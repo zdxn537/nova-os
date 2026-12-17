@@ -152,6 +152,15 @@ class ScreenshotTest {
     }
 
     @Test
+    fun functions() {
+        val runtime = NovaRuntime.get(RuntimeEnvironment.getApplication())
+        runtime.setVerdict("climate.power", app.nova.automation.CapabilityConfirmations.Verdict.CONFIRMED)
+        runtime.setVerdict("climate.target.driver", app.nova.automation.CapabilityConfirmations.Verdict.CONFIRMED)
+        runtime.setVerdict("ambient.color", app.nova.automation.CapabilityConfirmations.Verdict.FAILED)
+        capture(FunctionsActivity::class.java, "11-fahrzeugfunktionen")
+    }
+
+    @Test
     fun dogMode() = capture(PetModeActivity::class.java, "05-dog-mode") { activity ->
         click(activity, "Dog Mode starten")
     }

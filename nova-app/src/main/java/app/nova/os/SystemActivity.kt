@@ -27,6 +27,11 @@ class SystemActivity : Activity() {
         info.addView(NovaUi.row(this, R.drawable.ic_car, "Fahrzeug", runtime.vehicleProfile.displayName.substringBefore(" · ")))
         info.addView(NovaUi.hairline(this))
         info.addView(NovaUi.row(this, R.drawable.ic_road, "Fahrzeugdaten", "Simulator", NovaUi.AMBER))
+        info.addView(NovaUi.hairline(this))
+        val confirmed = runtime.verdicts.count { it.value == app.nova.automation.CapabilityConfirmations.Verdict.CONFIRMED }
+        info.addView(NovaForms.choiceRow(this, R.drawable.ic_tune, "Fahrzeugfunktionen", "$confirmed bestätigt") {
+            startActivity(android.content.Intent(this, FunctionsActivity::class.java))
+        })
         content.addView(info)
 
         val auth = NovaUi.section(this, "CarPlay-Anmeldung")

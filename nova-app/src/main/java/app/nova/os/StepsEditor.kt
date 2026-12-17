@@ -59,7 +59,7 @@ class StepsEditor(
                 gravity = Gravity.CENTER_VERTICAL
             }
             val row = when (step) {
-                is ActionStep.Vehicle -> NovaForms.choiceRow(context, R.drawable.ic_tune, NovaLabels.actuator(step.actuator),
+                is ActionStep.Vehicle -> NovaForms.choiceRow(context, NovaLabels.actuatorIcon(step.actuator), NovaLabels.actuator(step.actuator),
                     NovaForms.valueLabel(step.value, step.actuator)) { changeValue(index, step) }
                 is ActionStep.ActivateProfile -> NovaForms.choiceRow(context, R.drawable.ic_person, "Komfortprofil",
                     runtime.profiles.get(step.profileId)?.name ?: step.profileId) { pickProfile { setStep(index, ActionStep.ActivateProfile(it)) } }

@@ -59,6 +59,18 @@ object NovaLabels {
 
     fun actuator(key: String): String = actuators[key] ?: key
 
+    /** Symbol je Fahrzeugfunktion. */
+    fun actuatorIcon(key: String): Int = when {
+        key.startsWith("sunroof") || key.startsWith("sunshade") -> R.drawable.ic_sunroof
+        key.startsWith("seat.heat") || key == "wheel.heat" -> R.drawable.ic_thermometer
+        key.startsWith("seat.vent") || key == "climate.fan" -> R.drawable.ic_snowflake
+        key == "climate.defrost.rear" || key == "climate.windmode" -> R.drawable.ic_defog
+        key.startsWith("climate") -> R.drawable.ic_thermometer
+        key.startsWith("ambient") -> R.drawable.ic_moon
+        key.startsWith("media") -> R.drawable.ic_play
+        else -> R.drawable.ic_tune
+    }
+
     fun value(value: SignalValue?, actuator: String? = null): String = when (value) {
         null -> "–"
         is SignalValue.Bool -> if (value.value) "an" else "aus"

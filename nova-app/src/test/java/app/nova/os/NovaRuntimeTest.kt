@@ -160,6 +160,27 @@ class NovaRuntimeTest {
     }
 
     @Test
+    fun functionCheckSetsAValueRestoresItAndRemembersTheVerdict() {
+        val store = NovaStore.Memory()
+        val rt = runtime(store)
+        val (before, outcome) = rt.testFunction("climate.target.driver")!!
+        assertEquals(SignalValue.Num(20.0), before)
+        assertEquals(SignalValue.Num(22.0), outcome.value)
+        assertEquals(ActionResult.Applied, outcome.result)
+        rt.restoreFunction("climate.target.driver", before)
+        assertEquals(SignalValue.Num(20.0), rt.actuatorState("climate.target.driver"))
+
+        rt.setVerdict("seat.heat.driver", app.nova.automation.CapabilityConfirmations.Verdict.FAILED)
+        val winter = rt.automations.first { it.id == "winterstart" }
+        assertFalse(rt.report(winter).runnableAfterUnlock)
+        val again = runtime(store)
+        assertEquals(app.nova.automation.CapabilityConfirmations.Verdict.FAILED, again.verdicts["seat.heat.driver"])
+        assertTrue(again.testFunction("seat.heat.driver") != null) // erneut prüfbar
+        again.setVerdict("seat.heat.driver", null)
+        assertTrue(runtime(store).verdicts.isEmpty())
+    }
+
+    @Test
     fun nothingRunsUntilTheDriverSwitchesItOn() {
         val rt = runtime()
         assertTrue(rt.automations.none { rt.isEnabled(it) })

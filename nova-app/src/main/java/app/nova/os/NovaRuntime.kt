@@ -5,6 +5,7 @@ import app.nova.automation.ActionStep
 import app.nova.automation.Automation
 import app.nova.automation.AutomationEngine
 import app.nova.automation.AutomationTemplates
+import app.nova.automation.CapabilityConfirmations
 import app.nova.automation.CapabilityFilter
 import app.nova.automation.Event
 import app.nova.automation.ManualOverrideRegistry
@@ -53,7 +54,17 @@ class NovaRuntime(
     enum class Backend { SIMULATOR }
 
     val backend = Backend.SIMULATOR
-    val vehicleProfile: VehicleProfile = VehicleProfileCodec.parse(profileJson)
+    /** Fahrzeugprofil wie ausgeliefert, ohne Prüfergebnisse des Fahrers. */
+    val baseProfile: VehicleProfile = VehicleProfileCodec.parse(profileJson)
+
+    /** Urteile aus dem Freischaltassistenten, je Datenquelle. */
+    var verdicts: Map<String, CapabilityConfirmations.Verdict> =
+        CapabilityConfirmations.decode(store.read(file(VERDICTS_FILE)))
+        private set
+
+    /** Fahrzeugprofil mit den Urteilen des Fahrers: bestätigt = geprüft, gescheitert = aus. */
+    var vehicleProfile: VehicleProfile = CapabilityConfirmations.apply(baseProfile, verdicts)
+        private set
     val vehicle = SimulatedVehicle()
     val templates: List<Automation> = AutomationTemplates.load()
 
@@ -76,7 +87,7 @@ class NovaRuntime(
     val pet = PetModeController()
 
     /** Jeder Schreibzugriff läuft durch die Profilprüfung (Typ, Bereich, Verfügbarkeit). */
-    private val sink = ValidatingSink(vehicleProfile, vehicle)
+    private var sink = ValidatingSink(vehicleProfile, vehicle)
 
     private val overrides = ManualOverrideRegistry()
     private val runHistory = RunHistory()
@@ -98,7 +109,7 @@ class NovaRuntime(
     private var orchestrator = buildOrchestrator()
 
     init {
-        for ((actuator, spec) in vehicleProfile.writes) {
+        for ((actuator, spec) in baseProfile.writes) {
             if (spec.available) vehicle.defineActuator(actuator, actuator)
         }
         seedDemoValues()
@@ -216,6 +227,38 @@ class NovaRuntime(
             orchestrator = buildOrchestrator()
         }
         return true
+    }
+
+    /** Darf diese Funktion jetzt geprüft werden (Wächter wie "nur im Stand")? */
+    fun mayTest(actuator: String): Boolean =
+        baseProfile.write(actuator)?.let { CapabilityConfirmations.mayTest(it, vehicle.snapshot()) } ?: false
+
+    /**
+     * Prüfung einer Funktion: setzt einen gut sichtbaren, gültigen Wert. Liefert den alten
+     * Wert zum Zurücksetzen und das Ergebnis der Bridge. Geprüft wird gegen das Profil ohne
+     * frühere Urteile, damit eine als gescheitert markierte Funktion erneut prüfbar ist.
+     */
+    fun testFunction(actuator: String): Pair<SignalValue?, StepOutcome>? {
+        val spec = baseProfile.write(actuator) ?: return null
+        if (!spec.available || !mayTest(actuator)) return null
+        val before = actuatorState(actuator)
+        val value = CapabilityConfirmations.testValue(spec, before) ?: return null
+        val result = ValidatingSink(baseProfile, vehicle).apply(ActionStep.Vehicle(actuator, value))
+        return before to StepOutcome(actuator, value, result)
+    }
+
+    /** Stellt nach der Prüfung den alten Wert wieder her, wenn er bekannt ist. */
+    fun restoreFunction(actuator: String, before: SignalValue?) {
+        if (before != null) ValidatingSink(baseProfile, vehicle).apply(ActionStep.Vehicle(actuator, before))
+    }
+
+    /** Merkt das Urteil des Fahrers; null löscht es wieder. */
+    fun setVerdict(actuator: String, verdict: CapabilityConfirmations.Verdict?) {
+        verdicts = if (verdict == null) verdicts - actuator else verdicts + (actuator to verdict)
+        store.write(file(VERDICTS_FILE), CapabilityConfirmations.encode(verdicts))
+        vehicleProfile = CapabilityConfirmations.apply(baseProfile, verdicts)
+        sink = ValidatingSink(vehicleProfile, vehicle)
+        orchestrator = buildOrchestrator()
     }
 
     fun clearHistory() {
@@ -389,6 +432,7 @@ class NovaRuntime(
         private const val ENABLED_FILE = "automations.txt"
         private const val USER_AUTOMATIONS_FILE = "user-automations.json"
         private const val USER_PROFILES_FILE = "user-profiles.json"
+        private const val VERDICTS_FILE = "capabilities.txt"
         private const val HISTORY_FILE = "history.json"
         private const val ENERGY_FILE = "energy.csv"
 
