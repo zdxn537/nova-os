@@ -43,6 +43,21 @@ object NovaForms {
             NovaUi.pressable(this, onClick)
         }
 
+    /** Zeile mit Schalter rechts, wie in den iOS-Einstellungen. */
+    fun switchRow(context: Context, iconRes: Int?, label: String, checked: Boolean, onChange: (Boolean) -> Unit): LinearLayout =
+        NovaUi.row(context, iconRes, label, "").apply {
+            removeViewAt(childCount - 1)
+            addView(android.widget.Switch(context).apply {
+                isChecked = checked
+                contentDescription = label
+                minimumHeight = NovaUi.dp(context, NovaUi.BUTTON_HEIGHT_DP)
+                val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+                thumbTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+                trackTintList = android.content.res.ColorStateList(states, intArrayOf(NovaUi.LEAF, NovaUi.SMOKE))
+                setOnCheckedChangeListener { _, on -> onChange(on) }
+            })
+        }
+
     /** Ändert den Wert einer [choiceRow]. */
     fun setChoice(row: LinearLayout, value: String) {
         (row.getChildAt(row.childCount - 2) as TextView).text = value

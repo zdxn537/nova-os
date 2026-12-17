@@ -45,6 +45,7 @@
         <activity android:name=".ProfilesActivity" android:exported="false" />
         <activity android:name=".AutomationsActivity" android:exported="false" />
         <activity android:name=".FunctionsActivity" android:exported="false" />
+        <activity android:name=".LicensesActivity" android:exported="false" />
         <activity
             android:name=".ProfileEditorActivity"
             android:exported="false"

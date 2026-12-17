@@ -261,6 +261,14 @@ class NovaRuntime(
         orchestrator = buildOrchestrator()
     }
 
+    /** Löscht Verlauf und Energieaufzeichnung. Eigene Automationen, Profile und Prüfungen bleiben. */
+    fun clearRecordedData() {
+        clearHistory()
+        energyLog.clear()
+        store.write(file(ENERGY_FILE), energyLog.toCsv())
+        recordEnergy()
+    }
+
     fun clearHistory() {
         executions.clear()
         store.write(file(HISTORY_FILE), executions.toJson())

@@ -93,6 +93,35 @@ Hochformat nach `nova-app/build/reports/nova-screens/`. Stand siehe `docs/screen
 - Der erste Wechsel von einem Debug-Build zum signierten Release-Build braucht eine
   Neuinstallation, weil sich die Signatur ändert. Danach laufen Updates über die App.
 
+## Eigene Automationen und Komfortprofile (Stand 2026-12-17)
+- Editor für Automationen: Name, Auslöser (Zündung an, Abstellen, Sonnenuntergang, Regen,
+  Schnellzugriff), Bedingung (Außentemperatur höchstens/mindestens, Batterie höchstens,
+  jeweils mit Grenze) und Schritte. Editor für Komfortprofile: Name, Beschreibung,
+  Einstellungen, auch aufbauend auf anderen Profilen. Beide nutzen `StepsEditor`: Funktion
+  mit Wert aus dem Fahrzeugprofil, Komfortprofil, Warten.
+- Die Engine prüft vor dem Sichern (`UserAutomations`, `UserProfiles`): Name, Auslöser,
+  mindestens ein Schritt, Wertebereiche, unbekannte Funktionen und Profile, Endlosschleifen
+  und gegenseitige Einbettung. Eigene Einträge tragen die Vorsilbe `eigen-`; ein Profil, das
+  noch verwendet wird, lässt sich nicht löschen. Gespeichert in `user-automations.json` und
+  `user-profiles.json` (für Simulator und Fahrzeug gleich).
+
+## Freischaltassistent (Stand 2026-12-17)
+- System → Fahrzeugfunktionen. Jede Funktion wird einmal geprüft: NØVA setzt einen gut
+  sichtbaren, gültigen Wert, der Fahrer sagt Ja, Nein oder Weiß nicht, danach wird der alte
+  Wert wiederhergestellt. Schiebedach und Rollo nur in P und im Stand.
+- `CapabilityConfirmations` in der Engine: bestätigt = `verified`, damit sind Automationen im
+  Fahrzeug einschaltbar; gescheitert = `available = false`, die Bridge lehnt ab. Urteile je
+  Datenquelle in `<quelle>-capabilities.txt`.
+
+## Update-Suche, Einstellungen, Lizenzen (Stand 2026-12-17)
+- Der Startbildschirm sucht höchstens alle sechs Stunden im Hintergrund nach einer neueren
+  Version und zeigt dann einen blauen Hinweis „Update x.y.z“. Laden und Installieren nur auf
+  Wunsch unter System. Unter Robolectric nie im Netz.
+- System → Einstellungen: Intro beim Start, automatische Update-Suche. Daten: Verlauf und
+  Energieaufzeichnung löschen (eigene Einträge und Prüfungen bleiben).
+- System → Lizenzen und Marken: GPL-3.0 mit Quelltext-Link, Bibliotheken, Markenhinweis,
+  voller GPL-Text aus `assets/licenses/GPL-3.0.txt`.
+
 ## Offen (braucht das Auto)
 Echte Bridge statt Simulator, FID-Verifikation (`verified:true`), CarPlay-Engine einbetten,
 Autostart/Reconnect, stilles Update per ADB, Cluster-Navigation.

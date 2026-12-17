@@ -52,6 +52,33 @@ class SystemActivity : Activity() {
         updateButton = NovaUi.button(this, "Nach Updates suchen", filled = true, iconRes = R.drawable.ic_download) { onUpdateClicked() }
         update.addView(updateButton, NovaUi.buttonParams(this))
         content.addView(update, NovaUi.block(this, NovaUi.SECTION_GAP_DP))
+
+        val settings = NovaSettings(this)
+        val prefs = NovaUi.section(this, "Einstellungen")
+        prefs.addView(NovaForms.switchRow(this, R.drawable.ic_sparkle, "Intro beim Start", settings.introEnabled) { settings.introEnabled = it })
+        prefs.addView(NovaUi.hairline(this))
+        prefs.addView(NovaForms.switchRow(this, R.drawable.ic_download, "Automatisch nach Updates suchen", settings.autoUpdateCheck) { settings.autoUpdateCheck = it })
+        content.addView(prefs, NovaUi.block(this, NovaUi.SECTION_GAP_DP))
+
+        val data = NovaUi.section(this, "Daten")
+        data.addView(NovaUi.text(this, "Verlauf und Energieaufzeichnung liegen in Android/data/$packageName/files. Eigene Automationen, Profile und Funktionsprüfungen bleiben beim Löschen erhalten.", 16f, NovaUi.GRAPHITE))
+        val clearMessage = NovaUi.text(this, "", 16f, NovaUi.GRAPHITE).apply { visibility = android.view.View.GONE }
+        data.addView(NovaUi.button(this, "Verlauf und Energiedaten löschen", iconRes = R.drawable.ic_trash) {
+            NovaForms.confirm(this, "Daten löschen?", "Verlauf der Automationen und Energieaufzeichnung werden gelöscht. Das lässt sich nicht rückgängig machen.", "Löschen") {
+                runtime.clearRecordedData()
+                clearMessage.text = "Gelöscht."
+                NovaList.reveal(clearMessage)
+            }
+        }, NovaUi.buttonParams(this))
+        data.addView(clearMessage.apply { setPadding(0, NovaUi.dp(context, 10), 0, 0) })
+        data.addView(android.view.View(this), android.widget.LinearLayout.LayoutParams(0, NovaUi.dp(this, 16)))
+        content.addView(data, NovaUi.block(this, NovaUi.SECTION_GAP_DP))
+
+        val about = NovaUi.section(this)
+        about.addView(NovaForms.choiceRow(this, R.drawable.ic_key, "Lizenzen und Marken", "GPL 3.0") {
+            startActivity(android.content.Intent(this, LicensesActivity::class.java))
+        })
+        content.addView(about, NovaUi.block(this, NovaUi.SECTION_GAP_DP))
     }
 
     private fun label(backend: NovaAuthConfig.Backend) = when (backend) {

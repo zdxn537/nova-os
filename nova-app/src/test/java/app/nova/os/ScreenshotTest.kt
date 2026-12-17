@@ -161,6 +161,9 @@ class ScreenshotTest {
     }
 
     @Test
+    fun licenses() = capture(LicensesActivity::class.java, "12-lizenzen")
+
+    @Test
     fun dogMode() = capture(PetModeActivity::class.java, "05-dog-mode") { activity ->
         click(activity, "Dog Mode starten")
     }

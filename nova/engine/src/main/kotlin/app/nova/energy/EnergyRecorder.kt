@@ -59,6 +59,9 @@ class EnergyRecorder(
         return true
     }
 
+    /** Verwirft alle Punkte. */
+    fun clear() = buffer.clear()
+
     /** Punkte ab [fromMs] (einschließlich), älteste zuerst. */
     fun since(fromMs: Long): List<Sample> = buffer.filter { it.atMs >= fromMs }
 
