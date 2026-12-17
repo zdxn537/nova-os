@@ -175,7 +175,7 @@ class NovaHomeActivity : Activity() {
         addView(batteryBar, LinearLayout.LayoutParams(dp(300), dp(6)).apply { topMargin = dp(16) })
 
         addView(ImageView(context).apply {
-            setImageResource(R.drawable.car_side)
+            setImageResource(R.drawable.car_photo)
             adjustViewBounds = true
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = null

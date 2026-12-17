@@ -34,8 +34,9 @@ Stand 2026-12-17. Baut auf Phase 2a auf. Alles hier läuft ohne Fahrzeug.
 - Symbole in abgerundeten Kacheln, in Listen farbig wie die iOS-Einstellungen
   (`NovaUi.tileColor`). 28 eigene Liniensymbole als Vector Drawables.
 - Startbildschirm wie im Fahrzeug: Statusleiste (Uhr, Datum, Außentemperatur, Simulator,
-  Batterie), links Reichweite mit Batteriebalken und eine eigene SUV-Seitenansicht
-  (`res/drawable/car_side.xml`, ohne Marke), rechts CarPlay als Hauptkarte sowie Klima und
+  Batterie), links Reichweite mit Batteriebalken und der eigene SEAL U DM-i als Foto
+  (`res/drawable-nodpi/car_photo.webp`, 81 KB, aus dem Seitenfoto freigestellt mit
+  `scripts/car_photo.py`; das Originalfoto bleibt lokal in `assets-input/`), rechts CarPlay als Hauptkarte sowie Klima und
   Automationen, unten ein Dock mit sechs Funktionen und dem Klimaregler (0,5 °C-Schritte,
   begrenzt auf den Bereich aus dem Fahrzeugprofil, über `ValidatingSink`).
 - Unterseiten: zentrierte Spalte (max. 1040 dp), Inhalte als Karten, Schalter wie in iOS.
