@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
+import app.nova.os.update.UpdateWatcher
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -42,6 +43,7 @@ class NovaHomeActivity : Activity() {
     private lateinit var automationCardDetail: TextView
     private lateinit var dockTemp: TextView
     private lateinit var dateView: TextView
+    private lateinit var updatePill: View
     private val dateFormat = SimpleDateFormat("EEEE, d. MMMM", Locale.GERMANY)
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = updateDate()
@@ -64,7 +66,7 @@ class NovaHomeActivity : Activity() {
         root.addView(page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
 
-        if (!introShown && savedInstanceState == null && NovaMotion.enabled(this)) {
+        if (!introShown && savedInstanceState == null && NovaMotion.enabled(this) && NovaSettings(this).introEnabled) {
             introShown = true
             playIntro(root, page)
         }
@@ -80,6 +82,17 @@ class NovaHomeActivity : Activity() {
             addAction(Intent.ACTION_DATE_CHANGED)
         })
         refresh()
+        showUpdate(UpdateWatcher.pending(this))
+        UpdateWatcher.checkIfDue(this) { showUpdate(it) }
+    }
+
+    /** Hinweis in der Statusleiste, wenn eine neuere Version bereitliegt. */
+    private fun showUpdate(tag: String?) {
+        updatePill.visibility = if (tag == null) View.GONE else View.VISIBLE
+        if (tag != null) {
+            val label = (updatePill as LinearLayout).getChildAt(1) as TextView
+            label.text = "Update ${tag.removePrefix("v")}"
+        }
     }
 
     override fun onPause() {
@@ -134,6 +147,14 @@ class NovaHomeActivity : Activity() {
             setPadding(0, 0, dp(16), 0)
         }
         addView(outsideView)
+        updatePill = NovaUi.pill(context, "Update", NovaUi.ACCENT).apply {
+            visibility = View.GONE
+            contentDescription = "Update verfügbar"
+            NovaUi.pressable(this) { startActivity(Intent(context, SystemActivity::class.java)) }
+        }
+        addView(updatePill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = dp(10)
+        })
         addView(NovaUi.pill(context, "Simulator", NovaUi.AMBER))
         val battery = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
